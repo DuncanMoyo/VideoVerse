@@ -173,7 +173,7 @@ export const DevotionalPlayer: React.FC = () => {
     }
   }, [isPlaying, scheduleHideControls]);
 
-  // Generate calm male TTS narration for every scene in parallel
+  // Generate calm male TTS narration for every scene (batched in pairs to respect rate limits)
   const generateNarrationForProgram = useCallback(
     async (
       targetProgram: DevotionalProgram,
@@ -187,26 +187,37 @@ export const DevotionalPlayer: React.FC = () => {
         if (!engine) throw new Error('Audio engine not initialized');
         await engine.init();
 
-        const results = await Promise.all(
-          targetProgram.scenes.map(async (scene) => {
-            const res = await fetch('/api/devotional/voice', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                text: scene.spokenText,
-                voiceName: chosenVoice,
-              }),
-            });
-            const payload = (await res.json()) as {
-              audioBase64?: string;
-              error?: string;
-            };
-            if (!res.ok || !payload.audioBase64) {
-              throw new Error(payload.error || 'Voice generation failed.');
-            }
-            return await engine.decodeWavBase64(payload.audioBase64);
-          })
-        );
+        const results: (AudioBuffer | null)[] = new Array(targetProgram.scenes.length).fill(null);
+
+        for (let i = 0; i < targetProgram.scenes.length; i += 2) {
+          const batch = targetProgram.scenes.slice(i, i + 2);
+          const batchBuffers = await Promise.all(
+            batch.map(async (scene) => {
+              const res = await fetch('/api/devotional/voice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: scene.spokenText,
+                  voiceName: chosenVoice,
+                }),
+              });
+              const rawText = await res.text();
+              let payload: { audioBase64?: string; error?: string } = {};
+              try {
+                payload = JSON.parse(rawText);
+              } catch {
+                payload = { error: rawText || `Server error (${res.status})` };
+              }
+              if (!res.ok || !payload.audioBase64) {
+                throw new Error(payload.error || 'Voice generation failed.');
+              }
+              return await engine.decodeWavBase64(payload.audioBase64);
+            })
+          );
+          batchBuffers.forEach((buf, offset) => {
+            results[i + offset] = buf;
+          });
+        }
 
         const durations = results.map((b) => b?.duration);
         const calibrated = recalibrateProgramDurations(targetProgram, durations, maxDurationSec);
@@ -348,12 +359,15 @@ export const DevotionalPlayer: React.FC = () => {
 
       setIsPlaying(false);
       setComposeError(null);
+      setVoiceError(null);
       setIsComposing(true);
       setExportError(null);
 
       try {
+        await soundscapeRef.current?.init();
+
         if (q.toLowerCase() === 'psalm 84:1-3' || q.toLowerCase() === 'psalm 84:1–3') {
-          const fresh = createPsalm84Program(translation);
+          const fresh = fitProgramToMaxDuration(createPsalm84Program(translation), maxDurationSec);
           setProgram(fresh);
           setVoiceBuffers([]);
           setVoiceStatus('idle');
@@ -361,11 +375,11 @@ export const DevotionalPlayer: React.FC = () => {
           setHasStarted(true);
           setHasFinished(false);
           setIsComposing(false);
-          const { buffers } = await generateNarrationForProgram(fresh, maleVoice);
-          if (buffers.length > 0) {
-            soundscapeRef.current?.resetTimeline(0);
-            setIsPlaying(true);
+          if (voiceEnabled) {
+            await generateNarrationForProgram(fresh, maleVoice);
           }
+          soundscapeRef.current?.resetTimeline(0);
+          setIsPlaying(true);
           return;
         }
 
@@ -374,9 +388,15 @@ export const DevotionalPlayer: React.FC = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: q, translation, maxDurationSec }),
         });
-        const data = (await res.json()) as ComposedResponse & { error?: string };
-        if (!res.ok || !data.scenes?.length) {
-          throw new Error(data.error || 'Unable to compose that Scripture passage.');
+        const rawText = await res.text();
+        let data: (ComposedResponse & { error?: string }) | null = null;
+        try {
+          data = JSON.parse(rawText) as ComposedResponse & { error?: string };
+        } catch {
+          throw new Error(rawText || `Server error (${res.status}) while composing Scripture.`);
+        }
+        if (!res.ok || !data?.scenes?.length) {
+          throw new Error(data?.error || 'Unable to compose that Scripture passage.');
         }
 
         const blueprints = data.scenes.map((sc, idx) => ({
@@ -403,7 +423,9 @@ export const DevotionalPlayer: React.FC = () => {
         setHasFinished(false);
         setIsComposing(false);
 
-        await generateNarrationForProgram(nextProg, maleVoice);
+        if (voiceEnabled) {
+          await generateNarrationForProgram(nextProg, maleVoice);
+        }
         soundscapeRef.current?.resetTimeline(0);
         setIsPlaying(true);
       } catch (err: unknown) {
@@ -413,7 +435,7 @@ export const DevotionalPlayer: React.FC = () => {
         setIsComposing(false);
       }
     },
-    [generateNarrationForProgram, maleVoice, maxDurationSec, translation, verseQuery]
+    [generateNarrationForProgram, maleVoice, maxDurationSec, translation, verseQuery, voiceEnabled]
   );
 
   const handleMaxDurationChange = (nextCap: 30 | 60) => {
