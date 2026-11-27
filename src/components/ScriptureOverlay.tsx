@@ -1,13 +1,11 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ColorPalette, PsalmScene } from '../data/psalm84';
 
 interface ScriptureOverlayProps {
   scene: PsalmScene;
   sceneProgress: number; // 0..1
-  elapsedInScene: number; // seconds
   isFinalScene: boolean;
   palette: ColorPalette;
-  voiceEnabled: boolean;
   signature?: string;
   reducedMotion: boolean;
 }
@@ -21,67 +19,14 @@ function smoothStep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-interface Token {
-  text: string;
-  isSpace: boolean;
-  accent?: boolean;
-  italic?: boolean;
-  startRatio: number;
-  endRatio: number;
-}
-
 export const ScriptureOverlay: React.FC<ScriptureOverlayProps> = ({
   scene,
   sceneProgress,
-  elapsedInScene,
   isFinalScene,
   palette,
-  voiceEnabled,
   signature,
   reducedMotion,
 }) => {
-  const sceneDur = Math.max(0.1, scene.endTime - scene.startTime);
-  const spokenDur = scene.spokenDurationSec ?? Math.max(1.8, sceneDur - 1.45);
-  const spokenProgress = clamp01((elapsedInScene - 0.55) / Math.max(0.5, spokenDur));
-
-  const tokenizedLines = useMemo<Token[][]>(() => {
-    const rawLines = scene.lines.map((segments) => {
-      const tokens: Omit<Token, 'startRatio' | 'endRatio'>[] = [];
-      for (const seg of segments) {
-        const parts = seg.text.split(/(\s+)/);
-        for (const part of parts) {
-          if (!part) continue;
-          tokens.push({
-            text: part,
-            isSpace: /^\s+$/.test(part),
-            accent: seg.accent,
-            italic: seg.italic,
-          });
-        }
-      }
-      return tokens;
-    });
-
-    const totalWeight = rawLines
-      .flat()
-      .reduce((acc, t) => acc + (t.isSpace ? 0 : Math.max(2, t.text.length)), 0);
-
-    let cursor = 0;
-    return rawLines.map((line) =>
-      line.map((t) => {
-        if (t.isSpace) {
-          const r = totalWeight > 0 ? cursor / totalWeight : 0;
-          return { ...t, startRatio: r, endRatio: r };
-        }
-        const weight = Math.max(2, t.text.length);
-        const startRatio = totalWeight > 0 ? cursor / totalWeight : 0;
-        cursor += weight;
-        const endRatio = totalWeight > 0 ? cursor / totalWeight : 1;
-        return { ...t, startRatio, endRatio };
-      })
-    );
-  }, [scene.lines]);
-
   const fadeOut = reducedMotion
     ? 1
     : isFinalScene
@@ -133,9 +78,9 @@ export const ScriptureOverlay: React.FC<ScriptureOverlayProps> = ({
         />
       </div>
 
-      {/* Verse Lines with Word-by-Word Luminous Highlighting */}
+      {/* Verse Lines */}
       <div className="mt-1 flex max-w-[88%] flex-col items-center" style={{ opacity: fadeOut }}>
-        {tokenizedLines.map((tokens, lineIdx) => {
+        {scene.lines.map((segments, lineIdx) => {
           const lineStart = 0.08 + lineIdx * 0.1;
           const lineEnd = lineStart + 0.18;
           const lineAlpha = reducedMotion ? 1 : smoothStep(lineStart, lineEnd, sceneProgress);
@@ -153,49 +98,18 @@ export const ScriptureOverlay: React.FC<ScriptureOverlayProps> = ({
                 transform: `translate3d(0, ${lineY.toFixed(2)}px, 0)`,
               }}
             >
-              {tokens.map((tok, tokIdx) => {
-                if (tok.isSpace) {
-                  return <React.Fragment key={tokIdx}>{tok.text}</React.Fragment>;
-                }
-
-                let wordOpacity = 1;
-                let isCurrentlyActive = false;
-
-                if (voiceEnabled && !reducedMotion) {
-                  const mid = (tok.startRatio + tok.endRatio) * 0.5;
-                  const sweep = smoothStep(
-                    Math.max(0, tok.startRatio - 0.06),
-                    Math.min(1, tok.endRatio + 0.02),
-                    spokenProgress
-                  );
-                  wordOpacity = 0.46 + 0.54 * sweep;
-                  isCurrentlyActive =
-                    spokenProgress >= tok.startRatio - 0.04 &&
-                    spokenProgress <= tok.endRatio + 0.08 &&
-                    spokenProgress > 0.001 &&
-                    spokenProgress < 0.99;
-                  // Slightly brighten active window peak
-                  if (Math.abs(spokenProgress - mid) < 0.09) {
-                    wordOpacity = Math.max(wordOpacity, 0.96);
-                  }
-                }
-
-                return (
-                  <span
-                    key={tokIdx}
-                    className={`transition-opacity duration-300 ${tok.italic ? 'italic' : ''}`}
-                    style={{
-                      color: tok.accent ? palette.accent : palette.textPrimary,
-                      opacity: wordOpacity,
-                      textShadow: isCurrentlyActive
-                        ? `0 0 18px ${palette.warmAura}`
-                        : undefined,
-                    }}
-                  >
-                    {tok.text}
-                  </span>
-                );
-              })}
+              {segments.map((seg, segIdx) => (
+                <span
+                  key={segIdx}
+                  className={seg.italic ? 'italic' : undefined}
+                  style={{
+                    color: seg.accent ? palette.accent : palette.textPrimary,
+                    textShadow: seg.accent ? `0 0 18px ${palette.warmAura}` : undefined,
+                  }}
+                >
+                  {seg.text}
+                </span>
+              ))}
             </p>
           );
         })}

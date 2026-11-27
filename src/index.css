@@ -28,15 +28,15 @@
   }
 }
 
-@keyframes cloudDriftReverse {
+@keyframes cloudDriftStorm {
   0% {
-    transform: translate3d(2.5%, 0, 0);
+    transform: translate3d(-6%, 0, 0);
   }
   50% {
-    transform: translate3d(-2.5%, 0, 0);
+    transform: translate3d(6%, 0, 0);
   }
   100% {
-    transform: translate3d(2.5%, 0, 0);
+    transform: translate3d(-6%, 0, 0);
   }
 }
 
@@ -59,8 +59,8 @@
     transform: scale(1);
   }
   50% {
-    opacity: 0.62;
-    transform: scale(1.06);
+    opacity: 0.68;
+    transform: scale(1.07);
   }
 }
 
@@ -70,10 +70,10 @@
     transform: translate3d(0, 14px, 0) scaleY(0.94);
   }
   25% {
-    opacity: 0.55;
+    opacity: 0.65;
   }
   75% {
-    opacity: 0.45;
+    opacity: 0.5;
   }
   100% {
     opacity: 0;
@@ -84,17 +84,64 @@
 @keyframes moteFloat {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 24px, 0);
   }
-  30% {
-    opacity: 0.65;
+  25% {
+    opacity: 0.72;
   }
-  70% {
-    opacity: 0.5;
+  75% {
+    opacity: 0.52;
   }
   100% {
     opacity: 0;
-    transform: translate3d(6px, -28px, 0);
+    transform: translate3d(10px, -64px, 0);
+  }
+}
+
+@keyframes rainFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, -80px, 0);
+  }
+  15% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-26px, 160px, 0);
+  }
+}
+
+@keyframes stormFlash {
+  0%,
+  82%,
+  88%,
+  100% {
+    opacity: 0;
+  }
+  84% {
+    opacity: 0.16;
+  }
+  86% {
+    opacity: 0.05;
+  }
+  87% {
+    opacity: 0.12;
+  }
+}
+
+@keyframes mistDrift {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: translate3d(-2%, 0, 0);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translate3d(2.5%, 0, 0);
   }
 }
 
@@ -104,29 +151,29 @@
     transform: translate3d(0, 0, 0) rotate(0deg);
   }
   50% {
-    transform: translate3d(4px, -4px, 0) rotate(-1.5deg);
+    transform: translate3d(4px, -5px, 0) rotate(-1.8deg);
   }
 }
 
 @keyframes foliageSway {
   0%,
   100% {
-    transform: rotate(-0.8deg);
+    transform: rotate(-1.1deg);
   }
   50% {
-    transform: rotate(0.9deg);
+    transform: rotate(1.1deg);
   }
 }
 
 @keyframes waterShimmer {
   0%,
   100% {
-    opacity: 0.3;
-    transform: scaleX(0.96);
+    opacity: 0.38;
+    transform: translate3d(-4px, 0, 0) scaleX(0.97);
   }
   50% {
-    opacity: 0.72;
-    transform: scaleX(1.04);
+    opacity: 0.82;
+    transform: translate3d(4px, -2px, 0) scaleX(1.03);
   }
 }
 
@@ -134,8 +181,8 @@
   animation: cloudDriftSlow 38s ease-in-out infinite;
 }
 
-.animate-cloud-reverse {
-  animation: cloudDriftReverse 46s ease-in-out infinite;
+.animate-cloud-storm {
+  animation: cloudDriftStorm 14s ease-in-out infinite;
 }
 
 .animate-moon-halo {
@@ -143,31 +190,67 @@
 }
 
 .animate-incense {
-  animation: incenseRise 10s ease-in-out infinite;
+  animation: incenseRise 9s ease-in-out infinite;
 }
 
 .animate-wing-glide {
-  animation: wingGlide 7s ease-in-out infinite;
+  animation: wingGlide 6.5s ease-in-out infinite;
 }
 
 .animate-foliage {
-  transform-origin: bottom center;
-  animation: foliageSway 9s ease-in-out infinite;
+  transform-origin: 50% 80%;
+  animation: foliageSway 8s ease-in-out infinite;
 }
 
 .animate-water {
   transform-origin: center;
-  animation: waterShimmer 7s ease-in-out infinite;
+  animation: waterShimmer 6.5s ease-in-out infinite;
+}
+
+.animate-water-turbulent {
+  transform-origin: center;
+  animation: waterShimmer 3.1s ease-in-out infinite;
+}
+
+.animate-foliage-turbulent {
+  transform-origin: 50% 80%;
+  animation: foliageSway 3.4s ease-in-out infinite;
+}
+
+.animate-mist {
+  animation: mistDrift 16s ease-in-out infinite;
+}
+
+.animate-storm-flash {
+  animation: stormFlash 6.5s ease-in-out infinite;
+}
+
+.animate-rain-streak {
+  animation-name: rainFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.animate-ember-mote {
+  animation-name: moteFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-cloud-slow,
-  .animate-cloud-reverse,
+  .animate-cloud-storm,
   .animate-moon-halo,
   .animate-incense,
   .animate-wing-glide,
   .animate-foliage,
-  .animate-water {
+  .animate-foliage-turbulent,
+  .animate-water,
+  .animate-water-turbulent,
+  .animate-mist,
+  .animate-storm-flash,
+  .animate-rain-streak,
+  .animate-ember-mote {
     animation: none !important;
   }
 }

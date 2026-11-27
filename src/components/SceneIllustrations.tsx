@@ -42,7 +42,10 @@ export const SceneIllustrations: React.FC<SceneIllustrationsProps> = ({
     ? 1
     : Math.min(1, p / 0.1) * Math.min(1, (1 - p) / 0.08);
 
-  const strokes = MOTIF_STROKES[scene.motif] ?? MOTIF_STROKES.mountains_watchtower;
+  const strokes =
+    scene.customStrokes && scene.customStrokes.length > 0
+      ? scene.customStrokes
+      : MOTIF_STROKES[scene.motif] ?? MOTIF_STROKES.mountains_watchtower;
 
   return (
     <div
@@ -83,10 +86,11 @@ export const SceneIllustrations: React.FC<SceneIllustrationsProps> = ({
           const opacity = (s.opacity ?? 0.85) * Math.min(1, local * 1.35);
 
           let animClass = '';
+          const isTurbulent = scene.sky.motionMood === 'turbulent';
           if (s.incense) animClass = 'animate-incense';
-          else if (s.water) animClass = 'animate-water';
+          else if (s.water) animClass = isTurbulent ? 'animate-water-turbulent' : 'animate-water';
           else if (s.wing) animClass = 'animate-wing-glide';
-          else if (s.sway) animClass = 'animate-foliage';
+          else if (s.sway) animClass = isTurbulent ? 'animate-foliage-turbulent' : 'animate-foliage';
 
           if (s.dashed) {
             return (

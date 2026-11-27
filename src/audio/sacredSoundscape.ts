@@ -1,16 +1,8 @@
-import { DevotionalProgram } from '../data/psalm84';
+import { DevotionalProgram, PsalmScene, SoundCueKind } from '../data/psalm84';
 
-type CueKind =
-  | 'piano'
-  | 'pad'
-  | 'bird'
-  | 'water'
-  | 'chime'
-  | 'flutter'
-  | 'rustle'
-  | 'gust'
-  | 'harp'
-  | 'crickets';
+type CueKind = 'piano' | 'pad' | 'harp' | SoundCueKind;
+
+export type SoundscapeMode = 'nature-focus' | 'balanced';
 
 interface MusicalCue {
   time: number;
@@ -49,6 +41,105 @@ const N = {
   A5: 880.0,
 };
 
+function defaultSoundCuesForScene(scene: PsalmScene) {
+  switch (scene.motif) {
+    case 'temple_courts':
+      return [
+        { kind: 'chime' as const, intensity: 'present' as const, timing: 'start' as const },
+        { kind: 'rustle' as const, intensity: 'soft' as const, timing: 'throughout' as const },
+      ];
+    case 'pilgrim_path_river':
+      return [
+        { kind: 'footsteps' as const, intensity: 'medium' as const, timing: 'start' as const },
+        { kind: 'water' as const, intensity: 'present' as const, timing: 'throughout' as const },
+      ];
+    case 'celestial_radiance':
+      return [
+        { kind: 'gust' as const, intensity: 'soft' as const, timing: 'start' as const },
+        { kind: 'bird' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'sparrow_swallow_nest':
+      return [
+        { kind: 'bird' as const, intensity: 'present' as const, timing: 'start' as const },
+        { kind: 'flutter' as const, intensity: 'present' as const, timing: 'middle' as const },
+        { kind: 'rustle' as const, intensity: 'soft' as const, timing: 'throughout' as const },
+      ];
+    case 'sacred_altar':
+      return [
+        { kind: 'fire' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'chime' as const, intensity: 'medium' as const, timing: 'start' as const },
+      ];
+    case 'mountains_watchtower':
+      return [
+        { kind: 'gust' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'horn' as const, intensity: 'soft' as const, timing: 'middle' as const },
+      ];
+    case 'shepherd_pastures':
+      return [
+        { kind: 'water' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+        { kind: 'rustle' as const, intensity: 'medium' as const, timing: 'start' as const },
+        { kind: 'dove' as const, intensity: 'soft' as const, timing: 'middle' as const },
+      ];
+    case 'olive_grove':
+      return [
+        { kind: 'rustle' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'crickets' as const, intensity: 'soft' as const, timing: 'middle' as const },
+      ];
+    case 'eagle_soaring':
+      return [
+        { kind: 'gust' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'flutter' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'still_waters':
+      return [
+        { kind: 'water' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+        { kind: 'crickets' as const, intensity: 'soft' as const, timing: 'middle' as const },
+      ];
+    case 'stormy_sea_boat':
+      return [
+        { kind: 'waves' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'thunder' as const, intensity: 'medium' as const, timing: 'start' as const },
+        { kind: 'rain' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'lantern_path':
+      return [
+        { kind: 'footsteps' as const, intensity: 'medium' as const, timing: 'start' as const },
+        { kind: 'fire' as const, intensity: 'soft' as const, timing: 'throughout' as const },
+        { kind: 'crickets' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+      ];
+    case 'yoke_and_rest':
+      return [
+        { kind: 'rustle' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+        { kind: 'dove' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'cross_dawn':
+      return [
+        { kind: 'gust' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+        { kind: 'chime' as const, intensity: 'soft' as const, timing: 'start' as const },
+      ];
+    case 'vine_and_branches':
+      return [
+        { kind: 'rustle' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'bird' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'wheat_harvest':
+      return [
+        { kind: 'rustle' as const, intensity: 'present' as const, timing: 'throughout' as const },
+        { kind: 'gust' as const, intensity: 'soft' as const, timing: 'middle' as const },
+      ];
+    case 'open_scroll_dove':
+      return [
+        { kind: 'dove' as const, intensity: 'present' as const, timing: 'start' as const },
+        { kind: 'flutter' as const, intensity: 'medium' as const, timing: 'middle' as const },
+      ];
+    case 'shield_and_fortress':
+      return [
+        { kind: 'horn' as const, intensity: 'medium' as const, timing: 'start' as const },
+        { kind: 'gust' as const, intensity: 'medium' as const, timing: 'throughout' as const },
+      ];
+  }
+}
+
 function buildDynamicScore(program: DevotionalProgram): MusicalCue[] {
   const cues: MusicalCue[] = [];
   const chords = [
@@ -76,206 +167,179 @@ function buildDynamicScore(program: DevotionalProgram): MusicalCue[] {
       kind: 'pad',
       frequencies: padChord,
       duration: dur + 1.2,
-      gain: idx === 2 ? 0.095 : 0.075,
+      gain: idx === 2 ? 0.08 : 0.065,
     });
 
     const step = dur / Math.max(3, notes.length);
     notes.forEach((freq, nIdx) => {
       cues.push({
-        time: scene.startTime + 0.4 + nIdx * step,
+        time: scene.startTime + 0.45 + nIdx * step,
         kind: 'piano',
         frequencies: [freq],
-        duration: 4.8,
-        gain: 0.085,
+        duration: 4.5,
+        gain: 0.072,
       });
     });
 
-    // Motif-specific background sound effects
-    switch (scene.motif) {
-      case 'temple_courts':
-        cues.push({
-          time: scene.startTime + 0.45,
-          kind: 'chime',
-          frequencies: [N.D5, N.A5],
-          duration: 4.6,
-          gain: 0.026,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.55,
-          kind: 'rustle',
-          frequencies: [1400],
-          duration: 2.8,
-          gain: 0.018,
-        });
-        break;
-
-      case 'pilgrim_path_river':
-        cues.push({
-          time: scene.startTime + 0.6,
-          kind: 'water',
-          frequencies: [560, 880],
-          duration: Math.max(3.2, dur * 0.72),
-          gain: 0.032,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.42,
-          kind: 'rustle',
-          frequencies: [1700],
-          duration: 2.6,
-          gain: 0.018,
-        });
-        break;
-
-      case 'celestial_radiance':
-        cues.push({
-          time: scene.startTime + 0.7,
-          kind: 'harp',
-          frequencies: [N.A4, N.Cs5, N.E5, N.A5],
-          duration: 3.4,
-          gain: 0.035,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.52,
-          kind: 'bird',
-          frequencies: [1568, 1975, 2093],
-          duration: 1.5,
-          gain: 0.016,
-        });
-        break;
-
-      case 'sparrow_swallow_nest':
-        cues.push({
-          time: scene.startTime + 0.9,
-          kind: 'bird',
-          frequencies: [1760, 2093, 1975],
-          duration: 1.4,
-          gain: 0.022,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.42,
-          kind: 'flutter',
-          frequencies: [320],
-          duration: 0.45,
-          gain: 0.04,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.58,
-          kind: 'bird',
-          frequencies: [2217, 2637, 2349, 2093],
-          duration: 1.6,
-          gain: 0.02,
-        });
-        break;
-
-      case 'sacred_altar':
-        cues.push({
-          time: scene.startTime + 0.6,
-          kind: 'chime',
-          frequencies: [N.A4, N.E5],
-          duration: 5.2,
-          gain: 0.024,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.48,
-          kind: 'bird',
-          frequencies: [1760, 1975],
-          duration: 1.4,
-          gain: 0.014,
-        });
-        break;
-
-      case 'mountains_watchtower':
-        cues.push({
-          time: scene.startTime + 0.5,
-          kind: 'gust',
-          frequencies: [260, 520],
-          duration: dur * 0.75,
-          gain: 0.035,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.45,
-          kind: 'chime',
-          frequencies: [N.D5],
-          duration: 4.5,
-          gain: 0.018,
-        });
-        break;
-
-      case 'shepherd_pastures':
-        cues.push({
-          time: scene.startTime + 0.5,
-          kind: 'water',
-          frequencies: [480, 740],
-          duration: dur * 0.7,
-          gain: 0.028,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.35,
-          kind: 'rustle',
-          frequencies: [1850],
-          duration: 3.0,
-          gain: 0.02,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.6,
-          kind: 'bird',
-          frequencies: [1661, 1975, 1760],
-          duration: 1.5,
-          gain: 0.017,
-        });
-        break;
-
-      case 'olive_grove':
-        cues.push({
-          time: scene.startTime + 0.6,
-          kind: 'rustle',
-          frequencies: [2100],
-          duration: dur * 0.65,
-          gain: 0.024,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.48,
-          kind: 'bird',
-          frequencies: [1864, 2217, 1975],
-          duration: 1.6,
-          gain: 0.018,
-        });
-        break;
-
-      case 'eagle_soaring':
-        cues.push({
-          time: scene.startTime + 0.45,
-          kind: 'gust',
-          frequencies: [240, 580],
-          duration: dur * 0.78,
-          gain: 0.04,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.38,
-          kind: 'bird',
-          frequencies: [1318, 1174],
-          duration: 1.8,
-          gain: 0.022,
-        });
-        break;
-
-      case 'still_waters':
-        cues.push({
-          time: scene.startTime + 0.5,
-          kind: 'water',
-          frequencies: [420, 680],
-          duration: dur * 0.72,
-          gain: 0.026,
-        });
-        cues.push({
-          time: scene.startTime + dur * 0.3,
-          kind: 'crickets',
-          frequencies: [3650],
-          duration: 2.8,
-          gain: 0.01,
-        });
-        break;
+    if (scene.motif === 'celestial_radiance') {
+      cues.push({
+        time: scene.startTime + 0.75,
+        kind: 'harp',
+        frequencies: [N.A4, N.Cs5, N.E5, N.A5],
+        duration: 3.4,
+        gain: 0.032,
+      });
     }
+
+    const activeSoundCues =
+      scene.soundCues && scene.soundCues.length > 0
+        ? scene.soundCues
+        : defaultSoundCuesForScene(scene);
+
+    activeSoundCues.forEach((scCue, cIdx) => {
+      const intensityMult =
+        scCue.intensity === 'present' ? 1.3 : scCue.intensity === 'soft' ? 0.72 : 1.0;
+
+      let offset = 0.35;
+      if (scCue.timing === 'middle') offset = dur * 0.42;
+      else if (scCue.timing === 'start') offset = 0.3 + cIdx * 0.25;
+      else offset = 0.2 + cIdx * 0.18;
+
+      const startTime = scene.startTime + Math.min(dur - 1.2, offset);
+      const span =
+        scCue.timing === 'throughout'
+          ? Math.max(3.2, dur - 0.5)
+          : Math.max(1.8, dur * 0.55);
+
+      switch (scCue.kind) {
+        case 'bird':
+          cues.push({
+            time: startTime,
+            kind: 'bird',
+            frequencies: cIdx % 2 === 0 ? [1760, 2093, 1975] : [2217, 2637, 2349, 2093],
+            duration: 1.5,
+            gain: 0.028 * intensityMult,
+          });
+          break;
+        case 'dove':
+          cues.push({
+            time: startTime,
+            kind: 'dove',
+            frequencies: [440, 392],
+            duration: 2.2,
+            gain: 0.034 * intensityMult,
+          });
+          break;
+        case 'water':
+          cues.push({
+            time: startTime,
+            kind: 'water',
+            frequencies: [480, 820],
+            duration: span,
+            gain: 0.042 * intensityMult,
+          });
+          break;
+        case 'waves':
+          cues.push({
+            time: startTime,
+            kind: 'waves',
+            frequencies: [220, 620],
+            duration: Math.max(4.0, span),
+            gain: 0.058 * intensityMult,
+          });
+          break;
+        case 'rain':
+          cues.push({
+            time: startTime,
+            kind: 'rain',
+            frequencies: [1400, 2800],
+            duration: span,
+            gain: 0.044 * intensityMult,
+          });
+          break;
+        case 'thunder':
+          cues.push({
+            time: startTime,
+            kind: 'thunder',
+            frequencies: [65, 130],
+            duration: Math.min(4.8, Math.max(3.0, span)),
+            gain: 0.068 * intensityMult,
+          });
+          break;
+        case 'chime':
+          cues.push({
+            time: startTime,
+            kind: 'chime',
+            frequencies: [cIdx === 0 ? N.D5 : N.A4],
+            duration: 4.8,
+            gain: 0.03 * intensityMult,
+          });
+          break;
+        case 'flutter':
+          cues.push({
+            time: startTime,
+            kind: 'flutter',
+            frequencies: [320],
+            duration: 0.55,
+            gain: 0.052 * intensityMult,
+          });
+          break;
+        case 'rustle':
+          cues.push({
+            time: startTime,
+            kind: 'rustle',
+            frequencies: [1750],
+            duration: span,
+            gain: 0.032 * intensityMult,
+          });
+          break;
+        case 'gust':
+          cues.push({
+            time: startTime,
+            kind: 'gust',
+            frequencies: [240, 560],
+            duration: span,
+            gain: 0.046 * intensityMult,
+          });
+          break;
+        case 'crickets':
+          cues.push({
+            time: startTime,
+            kind: 'crickets',
+            frequencies: [3650],
+            duration: span,
+            gain: 0.016 * intensityMult,
+          });
+          break;
+        case 'fire':
+          cues.push({
+            time: startTime,
+            kind: 'fire',
+            frequencies: [320, 2400],
+            duration: span,
+            gain: 0.045 * intensityMult,
+          });
+          break;
+        case 'footsteps':
+          cues.push({
+            time: startTime,
+            kind: 'footsteps',
+            frequencies: [280],
+            duration: Math.min(3.8, span),
+            gain: 0.05 * intensityMult,
+          });
+          break;
+        case 'horn':
+          cues.push({
+            time: startTime,
+            kind: 'horn',
+            frequencies: [N.D3, N.A3],
+            duration: 3.4,
+            gain: 0.028 * intensityMult,
+          });
+          break;
+      }
+    });
   });
 
   return cues;
@@ -286,23 +350,18 @@ export class SacredSoundscape {
   private masterGain: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private ambienceBus: GainNode | null = null;
-  private voiceBus: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
   private windGain: GainNode | null = null;
   private windSource: AudioBufferSourceNode | null = null;
 
   private activeMusicNodes: Set<AudioScheduledSourceNode> = new Set();
-  private activeVoiceSource: AudioBufferSourceNode | null = null;
-  private currentVoiceSceneIdx = -1;
-
   private score: MusicalCue[] = [];
-  private voiceBuffers: (AudioBuffer | null)[] = [];
 
   private isMuted = false;
-  private voiceEnabled = true;
   private musicEnabled = true;
   private ambienceEnabled = true;
-  private volume = 0.8;
+  private soundscapeMode: SoundscapeMode = 'nature-focus';
+  private volume = 0.85;
   private lastTime = -1;
 
   public async init(): Promise<AudioContext> {
@@ -326,29 +385,24 @@ export class SacredSoundscape {
     this.masterGain = master;
 
     const musicBus = ctx.createGain();
-    musicBus.gain.value = this.musicEnabled ? 0.65 : 0;
+    musicBus.gain.value = this.resolveMusicGain();
     musicBus.connect(master);
     this.musicBus = musicBus;
 
     const ambienceBus = ctx.createGain();
-    ambienceBus.gain.value = this.ambienceEnabled ? 0.85 : 0;
+    ambienceBus.gain.value = this.resolveAmbienceGain();
     ambienceBus.connect(master);
     this.ambienceBus = ambienceBus;
-
-    const voiceBus = ctx.createGain();
-    voiceBus.gain.value = this.voiceEnabled ? 1.05 : 0;
-    voiceBus.connect(master);
-    this.voiceBus = voiceBus;
 
     const reverb = ctx.createConvolver();
     reverb.buffer = this.createImpulseResponse(ctx, 3.8, 2.8);
 
     const reverbFilter = ctx.createBiquadFilter();
     reverbFilter.type = 'lowpass';
-    reverbFilter.frequency.value = 2400;
+    reverbFilter.frequency.value = 2600;
 
     const reverbGain = ctx.createGain();
-    reverbGain.gain.value = 0.62;
+    reverbGain.gain.value = 0.58;
 
     reverb.connect(reverbFilter);
     reverbFilter.connect(reverbGain);
@@ -360,32 +414,32 @@ export class SacredSoundscape {
     return ctx;
   }
 
-  public async decodeWavBase64(base64: string): Promise<AudioBuffer> {
-    const ctx = await this.init();
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return await ctx.decodeAudioData(bytes.buffer.slice(0));
+  private resolveMusicGain(): number {
+    if (!this.musicEnabled) return 0;
+    return this.soundscapeMode === 'nature-focus' ? 0.34 : 0.62;
+  }
+
+  private resolveAmbienceGain(): number {
+    if (!this.ambienceEnabled) return 0;
+    return this.soundscapeMode === 'nature-focus' ? 1.18 : 0.9;
   }
 
   public setProgram(program: DevotionalProgram): void {
     this.score = buildDynamicScore(program);
   }
 
-  public setVoiceBuffers(buffers: (AudioBuffer | null)[]): void {
-    this.voiceBuffers = buffers;
-    this.currentVoiceSceneIdx = -1;
-  }
-
-  public setVoiceEnabled(enabled: boolean): void {
-    this.voiceEnabled = enabled;
-    if (!this.ctx || !this.voiceBus) return;
+  public setSoundscapeMode(mode: SoundscapeMode): void {
+    this.soundscapeMode = mode;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.voiceBus.gain.cancelScheduledValues(now);
-    this.voiceBus.gain.setTargetAtTime(enabled ? 1.05 : 0, now, 0.08);
-    if (!enabled) this.stopActiveVoice();
+    if (this.musicBus) {
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setTargetAtTime(this.resolveMusicGain(), now, 0.14);
+    }
+    if (this.ambienceBus) {
+      this.ambienceBus.gain.cancelScheduledValues(now);
+      this.ambienceBus.gain.setTargetAtTime(this.resolveAmbienceGain(), now, 0.14);
+    }
   }
 
   public setMusicEnabled(enabled: boolean): void {
@@ -393,7 +447,7 @@ export class SacredSoundscape {
     if (!this.ctx || !this.musicBus) return;
     const now = this.ctx.currentTime;
     this.musicBus.gain.cancelScheduledValues(now);
-    this.musicBus.gain.setTargetAtTime(enabled ? 0.65 : 0, now, 0.12);
+    this.musicBus.gain.setTargetAtTime(this.resolveMusicGain(), now, 0.12);
   }
 
   public setAmbienceEnabled(enabled: boolean): void {
@@ -401,7 +455,7 @@ export class SacredSoundscape {
     if (!this.ctx || !this.ambienceBus) return;
     const now = this.ctx.currentTime;
     this.ambienceBus.gain.cancelScheduledValues(now);
-    this.ambienceBus.gain.setTargetAtTime(enabled ? 0.85 : 0, now, 0.12);
+    this.ambienceBus.gain.setTargetAtTime(this.resolveAmbienceGain(), now, 0.12);
   }
 
   private createImpulseResponse(ctx: AudioContext, duration: number, decay: number): AudioBuffer {
@@ -490,29 +544,15 @@ export class SacredSoundscape {
         void this.ctx.resume();
       }
       this.windGain.gain.cancelScheduledValues(now);
-      this.windGain.gain.setTargetAtTime(0.06, now, 0.5);
+      this.windGain.gain.setTargetAtTime(0.065, now, 0.5);
     } else {
       this.windGain.gain.cancelScheduledValues(now);
       this.windGain.gain.setTargetAtTime(0.0, now, 0.2);
-      this.stopActiveVoice();
     }
-  }
-
-  private stopActiveVoice(): void {
-    if (this.activeVoiceSource) {
-      try {
-        this.activeVoiceSource.stop();
-      } catch {
-        // ignore
-      }
-      this.activeVoiceSource = null;
-    }
-    this.currentVoiceSceneIdx = -1;
   }
 
   public resetTimeline(time: number): void {
     this.lastTime = time - 0.05;
-    this.stopActiveVoice();
   }
 
   private dispatchCue(
@@ -524,21 +564,9 @@ export class SacredSoundscape {
     allowMusic: boolean,
     allowAmbience: boolean
   ): void {
-    if ((cue.kind === 'piano' || cue.kind === 'pad' || cue.kind === 'harp') && !allowMusic) {
-      return;
-    }
-    if (
-      (cue.kind === 'bird' ||
-        cue.kind === 'water' ||
-        cue.kind === 'chime' ||
-        cue.kind === 'flutter' ||
-        cue.kind === 'rustle' ||
-        cue.kind === 'gust' ||
-        cue.kind === 'crickets') &&
-      !allowAmbience
-    ) {
-      return;
-    }
+    const isMusic = cue.kind === 'piano' || cue.kind === 'pad' || cue.kind === 'harp';
+    if (isMusic && !allowMusic) return;
+    if (!isMusic && !allowAmbience) return;
 
     switch (cue.kind) {
       case 'piano':
@@ -553,8 +581,20 @@ export class SacredSoundscape {
       case 'bird':
         this.triggerDistantBird(ctx, ambienceBus, reverbNode, cue.frequencies, cue.gain);
         break;
+      case 'dove':
+        this.triggerMourningDove(ctx, ambienceBus, reverbNode, cue.frequencies, cue.gain);
+        break;
       case 'water':
         this.triggerFlowingWater(ctx, ambienceBus, reverbNode, cue.frequencies, cue.duration, cue.gain);
+        break;
+      case 'waves':
+        this.triggerShoreWaves(ctx, ambienceBus, reverbNode, cue.frequencies, cue.duration, cue.gain);
+        break;
+      case 'rain':
+        this.triggerGentleRain(ctx, ambienceBus, reverbNode, cue.duration, cue.gain);
+        break;
+      case 'thunder':
+        this.triggerDistantThunder(ctx, ambienceBus, reverbNode, cue.duration, cue.gain);
         break;
       case 'chime':
         this.triggerTempleChime(ctx, ambienceBus, reverbNode, cue.frequencies, cue.duration, cue.gain);
@@ -571,11 +611,20 @@ export class SacredSoundscape {
       case 'crickets':
         this.triggerEveningCrickets(ctx, ambienceBus, reverbNode, cue.frequencies[0], cue.duration, cue.gain);
         break;
+      case 'fire':
+        this.triggerAltarFire(ctx, ambienceBus, reverbNode, cue.duration, cue.gain);
+        break;
+      case 'footsteps':
+        this.triggerPilgrimFootsteps(ctx, ambienceBus, reverbNode, cue.duration, cue.gain);
+        break;
+      case 'horn':
+        this.triggerDistantHorn(ctx, ambienceBus, reverbNode, cue.frequencies, cue.duration, cue.gain);
+        break;
     }
   }
 
-  public update(currentTime: number, isPlaying: boolean, program: DevotionalProgram): void {
-    if (!this.ctx || !this.musicBus || !this.ambienceBus || !this.voiceBus || !this.reverbNode || !isPlaying) {
+  public update(currentTime: number, isPlaying: boolean, _program: DevotionalProgram): void {
+    if (!this.ctx || !this.musicBus || !this.ambienceBus || !this.reverbNode || !isPlaying) {
       return;
     }
 
@@ -597,46 +646,16 @@ export class SacredSoundscape {
       }
     }
 
-    const activeScene = program.scenes.find(
-      (s) => currentTime >= s.startTime && currentTime < s.endTime
-    );
-    if (activeScene && this.voiceEnabled) {
-      const voiceStartOffset = 0.55;
-      const elapsedInScene = currentTime - activeScene.startTime;
-
-      if (
-        activeScene.index !== this.currentVoiceSceneIdx &&
-        elapsedInScene >= voiceStartOffset
-      ) {
-        const buffer = this.voiceBuffers[activeScene.index];
-        if (buffer) {
-          this.stopActiveVoice();
-          const audioOffset = Math.max(0, elapsedInScene - voiceStartOffset);
-          if (audioOffset < buffer.duration - 0.1) {
-            const src = this.ctx.createBufferSource();
-            src.buffer = buffer;
-            src.connect(this.voiceBus);
-            src.start(this.ctx.currentTime, audioOffset);
-            this.activeVoiceSource = src;
-            this.currentVoiceSceneIdx = activeScene.index;
-          }
-        } else {
-          this.currentVoiceSceneIdx = activeScene.index;
-        }
-      }
-    }
-
     this.lastTime = currentTime;
   }
 
   public createExportAudioGraph(
     program: DevotionalProgram,
-    voiceBuffers: (AudioBuffer | null)[],
-    options: { voiceEnabled: boolean; musicEnabled: boolean; ambienceEnabled: boolean }
+    options: { musicEnabled: boolean; ambienceEnabled: boolean; soundscapeMode: SoundscapeMode }
   ): {
     exportCtx: AudioContext;
     stream: MediaStream;
-    scheduleAtTime: (currentTime: number, prevTime: number, startedScenes: Set<number>) => void;
+    scheduleAtTime: (currentTime: number, prevTime: number) => void;
     dispose: () => void;
   } {
     const AudioCtx =
@@ -650,24 +669,28 @@ export class SacredSoundscape {
     master.connect(dest);
 
     const musicBus = exportCtx.createGain();
-    musicBus.gain.value = options.musicEnabled ? 0.62 : 0;
+    musicBus.gain.value = options.musicEnabled
+      ? options.soundscapeMode === 'nature-focus'
+        ? 0.34
+        : 0.62
+      : 0;
     musicBus.connect(master);
 
     const ambienceBus = exportCtx.createGain();
-    ambienceBus.gain.value = options.ambienceEnabled ? 0.85 : 0;
+    ambienceBus.gain.value = options.ambienceEnabled
+      ? options.soundscapeMode === 'nature-focus'
+        ? 1.18
+        : 0.9
+      : 0;
     ambienceBus.connect(master);
-
-    const voiceBus = exportCtx.createGain();
-    voiceBus.gain.value = options.voiceEnabled ? 1.05 : 0;
-    voiceBus.connect(master);
 
     const reverb = exportCtx.createConvolver();
     reverb.buffer = this.createImpulseResponse(exportCtx, 3.6, 2.8);
     const revFilter = exportCtx.createBiquadFilter();
     revFilter.type = 'lowpass';
-    revFilter.frequency.value = 2400;
+    revFilter.frequency.value = 2600;
     const revGain = exportCtx.createGain();
-    revGain.gain.value = 0.6;
+    revGain.gain.value = 0.58;
     reverb.connect(revFilter);
     revFilter.connect(revGain);
     revGain.connect(musicBus);
@@ -679,11 +702,7 @@ export class SacredSoundscape {
 
     const cues = buildDynamicScore(program);
 
-    const scheduleAtTime = (
-      currentTime: number,
-      prevTime: number,
-      startedScenes: Set<number>
-    ) => {
+    const scheduleAtTime = (currentTime: number, prevTime: number) => {
       for (const cue of cues) {
         if (cue.time > prevTime && cue.time <= currentTime) {
           this.dispatchCue(
@@ -695,25 +714,6 @@ export class SacredSoundscape {
             options.musicEnabled,
             options.ambienceEnabled
           );
-        }
-      }
-
-      if (options.voiceEnabled) {
-        for (const sc of program.scenes) {
-          if (
-            !startedScenes.has(sc.index) &&
-            currentTime >= sc.startTime + 0.55 &&
-            currentTime < sc.endTime
-          ) {
-            startedScenes.add(sc.index);
-            const buf = voiceBuffers[sc.index];
-            if (buf) {
-              const src = exportCtx.createBufferSource();
-              src.buffer = buf;
-              src.connect(voiceBus);
-              src.start(exportCtx.currentTime);
-            }
-          }
         }
       }
     };
@@ -859,8 +859,8 @@ export class SacredSoundscape {
     gainAmount: number
   ): void {
     frequencies.forEach((freq, idx) => {
-      const start = ctx.currentTime + idx * 0.26;
-      const len = 0.21;
+      const start = ctx.currentTime + idx * 0.24;
+      const len = 0.2;
 
       const osc = ctx.createOscillator();
       osc.type = 'sine';
@@ -870,7 +870,7 @@ export class SacredSoundscape {
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(gainAmount, start + 0.035);
+      env.gain.linearRampToValueAtTime(gainAmount, start + 0.03);
       env.gain.exponentialRampToValueAtTime(0.0001, start + len);
 
       osc.connect(env);
@@ -879,6 +879,41 @@ export class SacredSoundscape {
 
       osc.start(start);
       osc.stop(start + len + 0.05);
+    });
+  }
+
+  private triggerMourningDove(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    frequencies: number[],
+    gainAmount: number
+  ): void {
+    const notes = [
+      { f: frequencies[0] || 440, delay: 0, len: 0.42 },
+      { f: (frequencies[0] || 440) * 1.12, delay: 0.46, len: 0.24 },
+      { f: frequencies[1] || 392, delay: 0.78, len: 0.58 },
+      { f: (frequencies[1] || 392) * 0.96, delay: 1.42, len: 0.52 },
+    ];
+    notes.forEach((n) => {
+      const start = ctx.currentTime + n.delay;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.f * 0.96, start);
+      osc.frequency.linearRampToValueAtTime(n.f, start + n.len * 0.35);
+      osc.frequency.linearRampToValueAtTime(n.f * 0.97, start + n.len);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(gainAmount, start + 0.09);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + n.len);
+
+      osc.connect(env);
+      env.connect(ambienceBus);
+      env.connect(reverbNode);
+
+      osc.start(start);
+      osc.stop(start + n.len + 0.06);
     });
   }
 
@@ -898,20 +933,19 @@ export class SacredSoundscape {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(frequencies[0] || 520, now);
-    filter.Q.value = 2.4;
+    filter.Q.value = 2.2;
 
-    // Gentle burbling modulation
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 1.6;
+    lfo.frequency.value = 1.65;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = (frequencies[1] ? frequencies[1] - frequencies[0] : 280) * 0.5;
+    lfoGain.gain.value = (frequencies[1] ? frequencies[1] - frequencies[0] : 280) * 0.55;
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(gainAmount, now + 0.9);
-    env.gain.setValueAtTime(gainAmount * 0.85, now + Math.max(1.0, duration - 1.1));
+    env.gain.linearRampToValueAtTime(gainAmount, now + 0.8);
+    env.gain.setValueAtTime(gainAmount * 0.85, now + Math.max(0.9, duration - 1.0));
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     src.connect(filter);
@@ -925,6 +959,125 @@ export class SacredSoundscape {
     lfo.stop(now + duration + 0.1);
   }
 
+  private triggerShoreWaves(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    frequencies: number[],
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createNoiseBuffer(ctx, 5);
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(frequencies[0] || 240, now);
+    filter.frequency.linearRampToValueAtTime(frequencies[1] || 760, now + duration * 0.42);
+    filter.frequency.linearRampToValueAtTime(frequencies[0] || 220, now + duration * 0.88);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gainAmount * 0.45, now + duration * 0.2);
+    env.gain.linearRampToValueAtTime(gainAmount, now + duration * 0.44);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(ambienceBus);
+    env.connect(reverbNode);
+
+    src.start(now);
+    src.stop(now + duration + 0.1);
+  }
+
+  private triggerGentleRain(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createNoiseBuffer(ctx, 4);
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1350, now);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gainAmount, now + 0.9);
+    env.gain.setValueAtTime(gainAmount * 0.9, now + Math.max(1.0, duration - 1.0));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(ambienceBus);
+    env.connect(reverbNode);
+
+    src.start(now);
+    src.stop(now + duration + 0.1);
+
+    // Subtle scattered water droplet plinks
+    const drops = Math.min(8, Math.max(3, Math.floor(duration * 1.4)));
+    for (let i = 0; i < drops; i++) {
+      const t = now + 0.35 + (i / drops) * (duration - 0.7);
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const base = 980 + ((i * 271) % 640);
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.42, t + 0.055);
+
+      const dEnv = ctx.createGain();
+      dEnv.gain.setValueAtTime(0.0001, t);
+      dEnv.gain.linearRampToValueAtTime(gainAmount * 0.28, t + 0.008);
+      dEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+
+      osc.connect(dEnv);
+      dEnv.connect(ambienceBus);
+      dEnv.connect(reverbNode);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    }
+  }
+
+  private triggerDistantThunder(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createNoiseBuffer(ctx, 4);
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(140, now);
+    filter.frequency.linearRampToValueAtTime(85, now + duration);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gainAmount, now + 0.45);
+    env.gain.exponentialRampToValueAtTime(gainAmount * 0.45, now + duration * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(ambienceBus);
+    env.connect(reverbNode);
+
+    src.start(now);
+    src.stop(now + duration + 0.1);
+  }
+
   private triggerTempleChime(
     ctx: AudioContext,
     ambienceBus: GainNode,
@@ -935,7 +1088,6 @@ export class SacredSoundscape {
   ): void {
     const now = ctx.currentTime;
     const base = frequencies[0] || N.D5;
-    // Soft bell partials (fundamental + 2.756 overtone)
     [
       { f: base, g: 1.0 },
       { f: base * 2.0, g: 0.35 },
@@ -973,9 +1125,8 @@ export class SacredSoundscape {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(340, now);
+    filter.frequency.setValueAtTime(360, now);
 
-    // 3 quick soft wing-beat amplitude pulses
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
     for (let i = 0; i < 3; i++) {
@@ -1013,7 +1164,7 @@ export class SacredSoundscape {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(gainAmount, now + duration * 0.4);
+    env.gain.linearRampToValueAtTime(gainAmount, now + duration * 0.35);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     src.connect(filter);
@@ -1072,14 +1223,13 @@ export class SacredSoundscape {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq || 3600, now);
 
-    // Subtle pulse train via LFO on gain
     const pulseGain = ctx.createGain();
     pulseGain.gain.value = 0;
 
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 9.5;
     const lfoDepth = ctx.createGain();
-    lfoDepth.gain.value = gainAmount * 0.5;
+    lfoDepth.gain.value = gainAmount * 0.55;
     lfo.connect(lfoDepth);
     lfoDepth.connect(pulseGain.gain);
 
@@ -1099,8 +1249,131 @@ export class SacredSoundscape {
     lfo.stop(now + duration + 0.1);
   }
 
+  private triggerAltarFire(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    // Warm low flame bed
+    const bed = ctx.createBufferSource();
+    bed.buffer = this.createNoiseBuffer(ctx, 4);
+    bed.loop = true;
+
+    const lowFilter = ctx.createBiquadFilter();
+    lowFilter.type = 'lowpass';
+    lowFilter.frequency.setValueAtTime(280, now);
+
+    const bedEnv = ctx.createGain();
+    bedEnv.gain.setValueAtTime(0.0001, now);
+    bedEnv.gain.linearRampToValueAtTime(gainAmount * 0.7, now + 0.6);
+    bedEnv.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    bed.connect(lowFilter);
+    lowFilter.connect(bedEnv);
+    bedEnv.connect(ambienceBus);
+    bedEnv.connect(reverbNode);
+    bed.start(now);
+    bed.stop(now + duration + 0.1);
+
+    // Subtle ember crackle pops
+    const pops = Math.min(7, Math.max(3, Math.floor(duration * 1.2)));
+    for (let i = 0; i < pops; i++) {
+      const t = now + 0.25 + ((i * 0.61 + 0.17) % 1) * Math.max(0.5, duration - 0.5);
+      const popSrc = ctx.createBufferSource();
+      popSrc.buffer = this.createNoiseBuffer(ctx, 0.2);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200 + (i % 3) * 450, t);
+      bp.Q.value = 3.2;
+
+      const pEnv = ctx.createGain();
+      pEnv.gain.setValueAtTime(0.0001, t);
+      pEnv.gain.linearRampToValueAtTime(gainAmount * 0.8, t + 0.005);
+      pEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.038);
+
+      popSrc.connect(bp);
+      bp.connect(pEnv);
+      pEnv.connect(ambienceBus);
+      popSrc.start(t);
+      popSrc.stop(t + 0.05);
+    }
+  }
+
+  private triggerPilgrimFootsteps(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    const stepInterval = 0.72;
+    const count = Math.min(5, Math.max(3, Math.floor(duration / stepInterval)));
+    for (let i = 0; i < count; i++) {
+      const t = now + i * stepInterval;
+      const src = ctx.createBufferSource();
+      src.buffer = this.createNoiseBuffer(ctx, 0.25);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(i % 2 === 0 ? 320 : 370, t);
+      bp.Q.value = 1.5;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(gainAmount * 0.85, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(ambienceBus);
+      env.connect(reverbNode);
+
+      src.start(t);
+      src.stop(t + 0.16);
+    }
+  }
+
+  private triggerDistantHorn(
+    ctx: AudioContext,
+    ambienceBus: GainNode,
+    reverbNode: ConvolverNode,
+    frequencies: number[],
+    duration: number,
+    gainAmount: number
+  ): void {
+    const now = ctx.currentTime;
+    frequencies.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq * 0.985, now);
+      osc.frequency.linearRampToValueAtTime(freq, now + 0.45);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, now);
+
+      const env = ctx.createGain();
+      const peak = gainAmount / (idx + 1);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(peak, now + 0.65);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(lp);
+      lp.connect(env);
+      env.connect(ambienceBus);
+      env.connect(reverbNode);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.1);
+    });
+  }
+
   public dispose(): void {
-    this.stopActiveVoice();
     if (this.windSource) {
       try {
         this.windSource.stop();

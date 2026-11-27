@@ -1,4 +1,4 @@
-import { SacredSoundscape } from '../audio/sacredSoundscape';
+import { SacredSoundscape, SoundscapeMode } from '../audio/sacredSoundscape';
 import { MOTIF_STROKES, MotifStroke } from '../data/motifPaths';
 import { ColorPalette, DevotionalProgram, getSceneAtTime, PsalmScene } from '../data/psalm84';
 
@@ -33,7 +33,10 @@ interface CachedPath {
 }
 
 function buildPathCache(scene: PsalmScene): CachedPath[] {
-  const strokes = MOTIF_STROKES[scene.motif] ?? MOTIF_STROKES.mountains_watchtower;
+  const strokes =
+    scene.customStrokes && scene.customStrokes.length > 0
+      ? scene.customStrokes
+      : MOTIF_STROKES[scene.motif] ?? MOTIF_STROKES.mountains_watchtower;
   const svgNs = 'http://www.w3.org/2000/svg';
   const tempPath = document.createElementNS(svgNs, 'path');
 
@@ -80,10 +83,9 @@ export interface ExportVideoOptions {
   program: DevotionalProgram;
   palette: ColorPalette;
   soundscape: SacredSoundscape;
-  voiceBuffers: (AudioBuffer | null)[];
-  voiceEnabled: boolean;
   musicEnabled: boolean;
   ambienceEnabled: boolean;
+  soundscapeMode: SoundscapeMode;
   signature?: string;
   onProgress: (ratio: number) => void;
   signal: AbortSignal;
@@ -118,10 +120,9 @@ export async function exportPortraitVideo({
   program,
   palette,
   soundscape,
-  voiceBuffers,
-  voiceEnabled,
   musicEnabled,
   ambienceEnabled,
+  soundscapeMode,
   signature,
   onProgress,
   signal,
@@ -136,7 +137,7 @@ export async function exportPortraitVideo({
     throw new Error('Could not initialize 2D rendering context for video export.');
   }
 
-  // Precompute stars & path caches for all scenes
+  // Precompute stars, rain, embers & path caches for all scenes
   const stars = Array.from({ length: 56 }, (_, i) => {
     const x = (6 + seededRandom(i * 3 + 1) * 88) * 0.01 * EXPORT_W;
     const y = (4 + seededRandom(i * 3 + 2) * 48) * 0.01 * EXPORT_H;
@@ -153,6 +154,24 @@ export async function exportPortraitVideo({
     };
   });
 
+  const rainDrops = Array.from({ length: 26 }, (_, i) => ({
+    x: 70 + seededRandom(i * 17 + 1) * 760,
+    y: 120 + seededRandom(i * 17 + 2) * 1080,
+    len: 26 + seededRandom(i * 17 + 3) * 34,
+    delay: seededRandom(i * 17 + 4) * 2.4,
+    duration: 1.45 + seededRandom(i * 17 + 5) * 0.95,
+    opacity: 0.25 + seededRandom(i * 17 + 6) * 0.35,
+  }));
+
+  const embers = Array.from({ length: 16 }, (_, i) => ({
+    x: 150 + seededRandom(i * 23 + 1) * 600,
+    y: 960 + seededRandom(i * 23 + 2) * 420,
+    r: 1.4 + seededRandom(i * 23 + 3) * 2.1,
+    delay: seededRandom(i * 23 + 4) * 5.5,
+    duration: 4.2 + seededRandom(i * 23 + 5) * 3.8,
+    opacity: 0.35 + seededRandom(i * 23 + 6) * 0.45,
+  }));
+
   const sceneCaches = new Map<string, CachedPath[]>();
   for (const sc of program.scenes) {
     sceneCaches.set(sc.id, buildPathCache(sc));
@@ -160,10 +179,10 @@ export async function exportPortraitVideo({
   const grainCanvas = createGrainOverlay(EXPORT_W, EXPORT_H);
 
   // Prepare audio mixing stream
-  const audioGraph = soundscape.createExportAudioGraph(program, voiceBuffers, {
-    voiceEnabled,
+  const audioGraph = soundscape.createExportAudioGraph(program, {
     musicEnabled,
     ambienceEnabled,
+    soundscapeMode,
   });
   if (audioGraph.exportCtx.state === 'suspended') {
     await audioGraph.exportCtx.resume();
@@ -196,6 +215,19 @@ export async function exportPortraitVideo({
     const p = clamp01((time - scene.startTime) / dur);
     const globalProgress = clamp01(time / Math.max(0.1, program.totalDuration));
 
+    const {
+      mood,
+      celestial,
+      celestialX,
+      celestialY,
+      celestialScale,
+      clouds,
+      weather,
+      motionMood,
+      skyWarmth,
+      starDensity,
+    } = scene.sky;
+
     // 1. Background gradient
     const bgGrad = ctx.createRadialGradient(
       EXPORT_W * 0.5,
@@ -211,9 +243,46 @@ export async function exportPortraitVideo({
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
 
+    // Mood-specific top sky veil
+    if (mood === 'storm') {
+      ctx.save();
+      const stormGrad = ctx.createLinearGradient(0, 0, 0, EXPORT_H * 0.7);
+      stormGrad.addColorStop(
+        0,
+        palette.isLight ? 'rgba(35,44,54,0.16)' : 'rgba(4,8,16,0.42)'
+      );
+      stormGrad.addColorStop(
+        0.65,
+        palette.isLight ? 'rgba(35,44,54,0.06)' : 'rgba(8,14,22,0.18)'
+      );
+      stormGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = stormGrad;
+      ctx.fillRect(0, 0, EXPORT_W, EXPORT_H * 0.7);
+      ctx.restore();
+    } else if (mood === 'daylight' || mood === 'dawn' || mood === 'golden-hour') {
+      ctx.save();
+      ctx.globalAlpha = mood === 'daylight' ? 0.48 : 0.72;
+      const topX = celestial === 'sun' ? (celestialX / 100) * EXPORT_W : EXPORT_W * 0.5;
+      const topGlow = ctx.createRadialGradient(
+        topX,
+        EXPORT_H * 0.1,
+        10,
+        topX,
+        EXPORT_H * 0.14,
+        EXPORT_W * 0.72
+      );
+      topGlow.addColorStop(0, palette.warmAura);
+      topGlow.addColorStop(1, 'transparent');
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 0, EXPORT_W, EXPORT_H * 0.55);
+      ctx.restore();
+    }
+
     // Horizon warm aura
+    const warmthMultiplier =
+      mood === 'dawn' || mood === 'golden-hour' ? 1.15 : mood === 'storm' ? 0.45 : 1;
     ctx.save();
-    ctx.globalAlpha = scene.sky.skyWarmth;
+    ctx.globalAlpha = Math.min(0.75, skyWarmth * warmthMultiplier);
     const auraGrad = ctx.createRadialGradient(
       EXPORT_W * 0.5,
       EXPORT_H * 0.86,
@@ -228,87 +297,374 @@ export async function exportPortraitVideo({
     ctx.fillRect(0, EXPORT_H * 0.44, EXPORT_W, EXPORT_H * 0.56);
     ctx.restore();
 
-    // 2. Stars
-    const starAlphaBase = palette.isLight ? scene.sky.starDensity * 0.42 : scene.sky.starDensity;
-    const starParallaxX = (globalProgress - 0.5) * -12;
-    ctx.save();
-    ctx.translate(starParallaxX, 0);
-    for (const st of stars) {
-      const breathe =
-        0.5 + 0.5 * Math.sin(((time + st.delay) / st.duration) * Math.PI * 2);
-      const alpha = starAlphaBase * st.baseOpacity * (0.35 + 0.65 * breathe);
-      ctx.fillStyle = st.hasCross ? palette.textPrimary : palette.accent;
-      ctx.globalAlpha = alpha;
+    // 2. Stars (ONLY when starDensity > 0.05)
+    if (starDensity > 0.05) {
+      const starAlphaBase = palette.isLight ? starDensity * 0.42 : starDensity;
+      const starParallaxX = (globalProgress - 0.5) * -12;
+      ctx.save();
+      ctx.translate(starParallaxX, 0);
+
+      // Subtle constellation lines
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 0.5;
+      ctx.globalAlpha = starAlphaBase * 0.2;
+      ctx.setLineDash([3, 4]);
+      const cScale = EXPORT_W / LOGICAL_W;
       ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.moveTo(110 * cScale, 190 * cScale);
+      ctx.lineTo(168 * cScale, 158 * cScale);
+      ctx.lineTo(228 * cScale, 196 * cScale);
+      ctx.lineTo(286 * cScale, 172 * cScale);
+      ctx.moveTo(610 * cScale, 162 * cScale);
+      ctx.lineTo(675 * cScale, 198 * cScale);
+      ctx.lineTo(738 * cScale, 160 * cScale);
+      ctx.lineTo(790 * cScale, 210 * cScale);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const st of stars) {
+        const breathe =
+          0.5 + 0.5 * Math.sin(((time + st.delay) / st.duration) * Math.PI * 2);
+        const alpha = starAlphaBase * st.baseOpacity * (0.35 + 0.65 * breathe);
+        ctx.fillStyle = st.hasCross ? palette.textPrimary : palette.accent;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (st.hasCross) {
+          ctx.strokeStyle = palette.accent;
+          ctx.lineWidth = 0.5;
+          ctx.globalAlpha = alpha * 0.75;
+          ctx.beginPath();
+          ctx.moveTo(st.x - 5, st.y);
+          ctx.lineTo(st.x + 5, st.y);
+          ctx.moveTo(st.x, st.y - 5);
+          ctx.lineTo(st.x, st.y + 5);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 3. Celestial body matched to scene.sky.celestial
+    const cx = (celestialX / 100) * EXPORT_W;
+    const cy = (celestialY / 100) * EXPORT_H;
+    const cScale = celestialScale * (EXPORT_W / 900);
+    const haloPulse = 0.45 + 0.35 * Math.sin((time / 11) * Math.PI * 2);
+
+    if (celestial === 'moon') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(cScale, cScale);
+
+      const haloGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, 76);
+      haloGrad.addColorStop(0, palette.warmAura);
+      haloGrad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = haloPulse;
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 76, 0, Math.PI * 2);
       ctx.fill();
 
-      if (st.hasCross) {
-        ctx.strokeStyle = palette.accent;
-        ctx.lineWidth = 0.5;
-        ctx.globalAlpha = alpha * 0.75;
+      ctx.strokeStyle = palette.stroke;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.32;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 40, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const moonPath = new Path2D('M 6 -27 A 26 26 0 1 0 25 13 A 21 21 0 1 1 6 -27 Z');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = palette.moonFill;
+      ctx.fill(moonPath);
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.35;
+      ctx.stroke(moonPath);
+      ctx.restore();
+    } else if (celestial === 'sun') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(cScale, cScale);
+
+      const haloGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 92);
+      haloGrad.addColorStop(0, palette.warmAura);
+      haloGrad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = haloPulse + 0.15;
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 92, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = palette.stroke;
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = 0.75;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = palette.warmAura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.58;
+      ctx.lineWidth = 0.95;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const rad = (i * 45 * Math.PI) / 180;
         ctx.beginPath();
-        ctx.moveTo(st.x - 5, st.y);
-        ctx.lineTo(st.x + 5, st.y);
-        ctx.moveTo(st.x, st.y - 5);
-        ctx.lineTo(st.x, st.y + 5);
+        ctx.moveTo(Math.cos(rad) * 48, Math.sin(rad) * 48);
+        ctx.lineTo(Math.cos(rad) * 58, Math.sin(rad) * 58);
         ctx.stroke();
       }
+      ctx.restore();
+    } else if (celestial === 'starlight') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(cScale, cScale);
+
+      const haloGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 72);
+      haloGrad.addColorStop(0, palette.warmAura);
+      haloGrad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = haloPulse;
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 72, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = palette.stroke;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 0.6;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = palette.accent;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.88;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.lineTo(0, 34);
+      ctx.moveTo(-34, 0);
+      ctx.lineTo(34, 0);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(-14, -14);
+      ctx.lineTo(14, 14);
+      ctx.moveTo(14, -14);
+      ctx.lineTo(-14, 14);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = palette.textPrimary;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (celestial === 'light_rays') {
+      ctx.save();
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      const beamAlpha = 0.55 + 0.35 * Math.sin((time / 11) * Math.PI * 2);
+      const rayGrad = ctx.createLinearGradient(450, 40, 450, 880);
+      rayGrad.addColorStop(0, palette.warmAura);
+      rayGrad.addColorStop(1, 'transparent');
+
+      ctx.globalAlpha = beamAlpha * 0.65;
+      ctx.fillStyle = rayGrad;
+      for (const pts of [
+        [450, 40, 180, 860, 320, 860],
+        [450, 40, 390, 900, 510, 900],
+        [450, 40, 580, 860, 720, 860],
+      ]) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        ctx.lineTo(pts[2], pts[3]);
+        ctx.lineTo(pts[4], pts[5]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 0.8;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = beamAlpha * 0.32;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      ctx.moveTo(450, 55);
+      ctx.lineTo(210, 690);
+      ctx.moveTo(450, 55);
+      ctx.lineTo(450, 800);
+      ctx.moveTo(450, 55);
+      ctx.lineTo(690, 690);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(450, 55);
+      ctx.lineTo(345, 760);
+      ctx.moveTo(450, 55);
+      ctx.lineTo(555, 760);
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
 
-    // 3. Crescent moon & astrolabe rings
-    const moonX = (scene.sky.moonX / 100) * EXPORT_W;
-    const moonY = (scene.sky.moonY / 100) * EXPORT_H;
-    const mScale = scene.sky.moonScale * (EXPORT_W / 900);
-    ctx.save();
-    ctx.translate(moonX, moonY);
-    ctx.scale(mScale, mScale);
+    // 4. Clouds (none / light / heavy)
+    if (clouds === 'light') {
+      ctx.save();
+      const cloudDrift = Math.sin((time / 38) * Math.PI * 2) * 18;
+      ctx.translate(cloudDrift, 0);
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 0.9;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.22;
+      ctx.stroke(new Path2D('M 60 720 Q 105 696 165 708 Q 210 684 275 704 Q 325 698 368 720'));
+      ctx.stroke(new Path2D('M 550 676 Q 600 652 658 666 Q 712 640 775 662 Q 825 656 865 678'));
+      ctx.restore();
+    } else if (clouds === 'heavy') {
+      ctx.save();
+      const stormDrift = Math.sin((time / 14) * Math.PI * 2) * 32;
+      ctx.translate(stormDrift, 0);
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      ctx.strokeStyle = palette.strokeMuted;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.44;
+      ctx.lineWidth = 1.25;
+      ctx.stroke(
+        new Path2D('M 10 645 Q 85 596 175 622 Q 255 574 352 612 Q 430 590 495 636')
+      );
+      ctx.stroke(
+        new Path2D('M 380 688 Q 470 634 575 662 Q 665 612 768 648 Q 842 630 895 674')
+      );
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 0.9;
+      ctx.stroke(new Path2D('M 42 660 Q 220 645 462 658'));
+      ctx.stroke(new Path2D('M 418 702 Q 635 688 865 700'));
+      ctx.stroke(new Path2D('M 110 738 Q 210 704 315 726 Q 405 696 510 734'));
+      ctx.restore();
+    }
 
-    const haloGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, 76);
-    haloGrad.addColorStop(0, palette.warmAura);
-    haloGrad.addColorStop(1, 'transparent');
-    ctx.fillStyle = haloGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 76, 0, Math.PI * 2);
-    ctx.fill();
+    // 4b. Weather effects (rain, storm, embers, mist, sunbeams, breeze)
+    if (weather === 'rain' || weather === 'storm') {
+      ctx.save();
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = weather === 'storm' ? 0.9 : 0.7;
+      ctx.lineCap = 'round';
+      for (const r of rainDrops) {
+        const cycle = ((time + r.delay) / r.duration) % 1;
+        const fade = Math.sin(cycle * Math.PI);
+        const dx = 18 - cycle * 44;
+        const dy = -80 + cycle * 240;
+        ctx.globalAlpha = r.opacity * 0.45 * fade;
+        ctx.beginPath();
+        ctx.moveTo(r.x + dx, r.y + dy);
+        ctx.lineTo(r.x + dx - r.len * 0.28, r.y + dy + r.len);
+        ctx.stroke();
+      }
+      if (weather === 'storm') {
+        const flashPhase = (time % 6.5) / 6.5;
+        let flashAlpha = 0;
+        if (flashPhase > 0.82 && flashPhase < 0.88) {
+          flashAlpha = flashPhase < 0.85 ? 0.16 : flashPhase < 0.865 ? 0.05 : 0.12;
+        }
+        if (flashAlpha > 0) {
+          ctx.globalAlpha = flashAlpha * 2.4;
+          ctx.strokeStyle = palette.accent;
+          ctx.lineWidth = 1.2;
+          ctx.stroke(new Path2D('M 655 628 L 622 710 L 656 716 L 612 812'));
 
-    ctx.strokeStyle = palette.stroke;
-    ctx.globalAlpha = 0.24;
-    ctx.lineWidth = 0.7;
-    ctx.setLineDash([2, 5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 56, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.32;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, 40, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const moonPath = new Path2D('M 6 -27 A 26 26 0 1 0 25 13 A 21 21 0 1 1 6 -27 Z');
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = palette.moonFill;
-    ctx.fill(moonPath);
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 1.35;
-    ctx.stroke(moonPath);
-    ctx.restore();
-
-    // 4. Slow drifting clouds
-    ctx.save();
-    const cloudDrift = Math.sin((time / 38) * Math.PI * 2) * 18;
-    ctx.translate(cloudDrift, 0);
-    ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
-    ctx.strokeStyle = palette.stroke;
-    ctx.lineWidth = 0.9;
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.22;
-    ctx.stroke(new Path2D('M 60 720 Q 105 696 165 708 Q 210 684 275 704 Q 325 698 368 720'));
-    ctx.stroke(new Path2D('M 550 676 Q 600 652 658 666 Q 712 640 775 662 Q 825 656 865 678'));
-    ctx.restore();
+          const flashGrad = ctx.createRadialGradient(560, 610, 10, 560, 610, 520);
+          flashGrad.addColorStop(0, palette.accent);
+          flashGrad.addColorStop(1, 'transparent');
+          ctx.globalAlpha = flashAlpha;
+          ctx.fillStyle = flashGrad;
+          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        }
+      }
+      ctx.restore();
+    } else if (weather === 'embers') {
+      ctx.save();
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      ctx.fillStyle = palette.accent;
+      for (const em of embers) {
+        const cycle = ((time + em.delay) / em.duration) % 1;
+        const fade = Math.sin(cycle * Math.PI);
+        const dx = cycle * 10;
+        const dy = 24 - cycle * 88;
+        ctx.globalAlpha = em.opacity * 0.72 * fade;
+        ctx.beginPath();
+        ctx.arc(em.x + dx, em.y + dy, em.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (weather === 'mist') {
+      ctx.save();
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      const mistWave = Math.sin((time / 16) * Math.PI * 2);
+      ctx.translate(mistWave * 18, 0);
+      ctx.strokeStyle = palette.strokeMuted;
+      ctx.lineWidth = 0.9;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.25 + 0.14 * (0.5 + 0.5 * mistWave);
+      ctx.stroke(new Path2D('M 90 1168 Q 280 1152 465 1168 T 810 1166'));
+      ctx.globalAlpha = 0.22 + 0.1 * (0.5 + 0.5 * mistWave);
+      ctx.stroke(new Path2D('M 140 1226 Q 340 1212 520 1228 T 775 1222'));
+      ctx.stroke(new Path2D('M 110 1290 Q 320 1278 510 1292 T 800 1288'));
+      ctx.restore();
+    } else if (weather === 'sunbeams') {
+      ctx.save();
+      const beamX = celestial === 'sun' ? cx : EXPORT_W * 0.5;
+      const beamGrad = ctx.createRadialGradient(
+        beamX,
+        EXPORT_H * 0.12,
+        10,
+        beamX,
+        EXPORT_H * 0.22,
+        EXPORT_W * 0.65
+      );
+      beamGrad.addColorStop(0, palette.warmAura);
+      beamGrad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.35 + 0.25 * Math.sin((time / 11) * Math.PI * 2);
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(0, 0, EXPORT_W, EXPORT_H * 0.65);
+      ctx.restore();
+    } else if (weather === 'breeze') {
+      ctx.save();
+      ctx.scale(EXPORT_W / LOGICAL_W, EXPORT_H / LOGICAL_H);
+      const breezeWave = Math.sin((time / 16) * Math.PI * 2);
+      ctx.translate(breezeWave * 18, 0);
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 0.7;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.24;
+      ctx.setLineDash([10, 8]);
+      ctx.stroke(new Path2D('M 120 845 Q 250 822 390 842 Q 460 852 510 834'));
+      ctx.stroke(new Path2D('M 410 950 Q 545 928 690 946 Q 750 954 790 938'));
+      ctx.stroke(new Path2D('M 150 1045 Q 285 1026 420 1044'));
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     // 5. Bookplate margins
     ctx.save();
@@ -346,6 +702,8 @@ export async function exportPortraitVideo({
     ctx.fillStyle = artAura;
     ctx.fillRect(80, 760, 740, 720);
 
+    const isTurbulent = motionMood === 'turbulent';
+
     for (const item of cached) {
       const s = item.stroke;
       const local = easeOutCubic((p - s.start) / Math.max(0.01, s.end - s.start));
@@ -368,11 +726,27 @@ export async function exportPortraitVideo({
       }
 
       if (s.incense) {
-        const yOff = Math.sin((time / 10) * Math.PI * 2) * -8;
+        const yOff = Math.sin((time / 9) * Math.PI * 2) * -10;
         ctx.translate(0, yOff);
       } else if (s.wing) {
-        const yOff = Math.sin((time / 7) * Math.PI * 2) * -3;
-        ctx.translate(0, yOff);
+        const phase = (time / 6.5) * Math.PI * 2;
+        const xOff = Math.sin(phase) * 3;
+        const yOff = Math.sin(phase) * -4.5;
+        ctx.translate(450 + xOff, 1020 + yOff);
+        ctx.rotate((Math.sin(phase) * -1.4 * Math.PI) / 180);
+        ctx.translate(-450, -1020);
+      } else if (s.water) {
+        const period = isTurbulent ? 3.1 : 6.5;
+        const phase = (time / period) * Math.PI * 2;
+        const xOff = Math.sin(phase) * (isTurbulent ? 7 : 4);
+        const yOff = Math.cos(phase) * (isTurbulent ? -3.5 : -1.8);
+        ctx.translate(xOff, yOff);
+      } else if (s.sway) {
+        const period = isTurbulent ? 3.4 : 8.0;
+        const deg = Math.sin((time / period) * Math.PI * 2) * (isTurbulent ? 2.1 : 1.1);
+        ctx.translate(450, 1260);
+        ctx.rotate((deg * Math.PI) / 180);
+        ctx.translate(-450, -1260);
       }
 
       ctx.stroke(item.path2d);
@@ -432,57 +806,22 @@ export async function exportPortraitVideo({
     ctx.fillRect(EXPORT_W * 0.5 - 30, cursorY + 10, 60, 1);
     cursorY += 32;
 
-    // Word-by-word luminous verse prose lines
-    const elapsedInScene = Math.max(0, time - scene.startTime);
-    const spokenDur = scene.spokenDurationSec ?? Math.max(1.8, dur - 1.45);
-    const spokenProgress = clamp01((elapsedInScene - 0.55) / Math.max(0.5, spokenDur));
-
-    const rawLines = scene.lines.map((segments) => {
-      const tokens: Array<{ text: string; isSpace: boolean; accent?: boolean; italic?: boolean }> =
-        [];
-      for (const seg of segments) {
-        for (const part of seg.text.split(/(\s+)/)) {
-          if (!part) continue;
-          tokens.push({
-            text: part,
-            isSpace: /^\s+$/.test(part),
-            accent: seg.accent,
-            italic: seg.italic,
-          });
-        }
-      }
-      return tokens;
-    });
-
-    const totalWeight = rawLines
-      .flat()
-      .reduce((acc, t) => acc + (t.isSpace ? 0 : Math.max(2, t.text.length)), 0);
-
-    let tokenCursor = 0;
+    // Scripture verse prose lines
     const fontSize = 36;
     const lineHeight = 49;
 
-    rawLines.forEach((tokens, lineIdx) => {
+    scene.lines.forEach((segments, lineIdx) => {
       const lineStart = 0.08 + lineIdx * 0.1;
       const lineEnd = lineStart + 0.18;
       const lineAlpha = smoothStep(lineStart, lineEnd, p) * fadeOut;
       const lineY = (1 - smoothStep(lineStart, lineEnd + 0.04, p)) * 12;
 
-      const measured = tokens.map((tok) => {
-        ctx.font = `${tok.italic ? 'italic ' : ''}400 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
-        const width = ctx.measureText(tok.text).width;
-        if (tok.isSpace) {
-          const r = totalWeight > 0 ? tokenCursor / totalWeight : 0;
-          return { tok, width, startRatio: r, endRatio: r };
-        }
-        const w = Math.max(2, tok.text.length);
-        const startRatio = totalWeight > 0 ? tokenCursor / totalWeight : 0;
-        tokenCursor += w;
-        const endRatio = totalWeight > 0 ? tokenCursor / totalWeight : 1;
-        return { tok, width, startRatio, endRatio };
-      });
-
       if (lineAlpha <= 0.005) return;
+
+      const measured = segments.map((seg) => {
+        ctx.font = `${seg.italic ? 'italic ' : ''}400 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+        return { seg, width: ctx.measureText(seg.text).width };
+      });
 
       const totalWidth = measured.reduce((acc, m) => acc + m.width, 0);
       let drawX = EXPORT_W * 0.5 - totalWidth * 0.5;
@@ -491,29 +830,12 @@ export async function exportPortraitVideo({
       ctx.save();
       ctx.textAlign = 'left';
       for (const item of measured) {
-        if (!item.tok.isSpace) {
-          let wordOpacity = 1;
-          let isActive = false;
-          if (voiceEnabled) {
-            const sweep = smoothStep(
-              Math.max(0, item.startRatio - 0.06),
-              Math.min(1, item.endRatio + 0.02),
-              spokenProgress
-            );
-            wordOpacity = 0.46 + 0.54 * sweep;
-            isActive =
-              spokenProgress >= item.startRatio - 0.04 &&
-              spokenProgress <= item.endRatio + 0.08 &&
-              spokenProgress > 0.001 &&
-              spokenProgress < 0.99;
-          }
-          ctx.globalAlpha = lineAlpha * wordOpacity;
-          ctx.font = `${item.tok.italic ? 'italic ' : ''}400 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
-          ctx.fillStyle = item.tok.accent ? palette.accent : palette.textPrimary;
-          ctx.shadowColor = isActive ? palette.warmAura : 'transparent';
-          ctx.shadowBlur = isActive ? 16 : 0;
-          ctx.fillText(item.tok.text, drawX, drawY);
-        }
+        ctx.globalAlpha = lineAlpha;
+        ctx.font = `${item.seg.italic ? 'italic ' : ''}400 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+        ctx.fillStyle = item.seg.accent ? palette.accent : palette.textPrimary;
+        ctx.shadowColor = item.seg.accent ? palette.warmAura : 'transparent';
+        ctx.shadowBlur = item.seg.accent ? 14 : 0;
+        ctx.fillText(item.seg.text, drawX, drawY);
         drawX += item.width;
       }
       ctx.restore();
@@ -543,7 +865,6 @@ export async function exportPortraitVideo({
     let rafId = 0;
     let startTimestamp: number | null = null;
     let prevTime = -0.05;
-    const startedScenes = new Set<number>();
 
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
@@ -596,7 +917,7 @@ export async function exportPortraitVideo({
       const clamped = Math.min(program.totalDuration, elapsedSec);
 
       renderFrame(clamped);
-      audioGraph.scheduleAtTime(clamped, prevTime, startedScenes);
+      audioGraph.scheduleAtTime(clamped, prevTime);
       prevTime = clamped;
 
       onProgress(clamp01(clamped / Math.max(0.1, program.totalDuration)));

@@ -1,18 +1,6 @@
-import { IllustrationMotif } from './psalm84';
+import { IllustrationMotif, MotifStroke } from './psalm84';
 
-export interface MotifStroke {
-  d: string;
-  start: number;
-  end: number;
-  width?: number;
-  opacity?: number;
-  tone?: 'primary' | 'accent' | 'muted';
-  dashed?: boolean;
-  sway?: boolean;
-  incense?: boolean;
-  water?: boolean;
-  wing?: boolean;
-}
+export type { MotifStroke };
 
 export const MOTIF_STROKES: Record<IllustrationMotif, MotifStroke[]> = {
   mountains_watchtower: [
@@ -808,6 +796,297 @@ export const MOTIF_STROKES: Record<IllustrationMotif, MotifStroke[]> = {
       opacity: 0.72,
       tone: 'primary',
       sway: true,
+    },
+  ],
+
+  stormy_sea_boat: [
+    // Rolling sea swells
+    {
+      d: 'M 25 1170 Q 150 1110 290 1166 Q 430 1222 570 1152 Q 710 1094 875 1168',
+      start: 0.05,
+      end: 0.55,
+      width: 1.2,
+      opacity: 0.8,
+      tone: 'primary',
+      water: true,
+    },
+    {
+      d: 'M 25 1245 Q 175 1195 330 1244 Q 490 1294 650 1236 Q 775 1192 875 1242',
+      start: 0.14,
+      end: 0.65,
+      width: 1.0,
+      opacity: 0.65,
+      tone: 'muted',
+      water: true,
+    },
+    // Wooden Galilean fishing boat hull & mast
+    {
+      d: 'M 290 1135 Q 450 1202 620 1126 L 585 1178 Q 450 1222 325 1178 Z',
+      start: 0.22,
+      end: 0.72,
+      width: 1.4,
+      opacity: 0.94,
+      tone: 'accent',
+    },
+    {
+      d: 'M 448 1146 L 448 920 M 448 946 L 560 982 Q 528 1068 448 1118',
+      start: 0.3,
+      end: 0.8,
+      width: 1.25,
+      opacity: 0.9,
+      tone: 'accent',
+      sway: true,
+    },
+    // Calming horizon ray
+    {
+      d: 'M 60 1310 Q 450 1326 840 1310',
+      start: 0.4,
+      end: 0.9,
+      width: 0.85,
+      opacity: 0.45,
+      tone: 'primary',
+      water: true,
+    },
+  ],
+
+  lantern_path: [
+    // Winding night footpath
+    {
+      d: 'M 250 1380 C 330 1290, 410 1245, 450 1168 C 480 1110, 440 1058, 495 1005',
+      start: 0.08,
+      end: 0.65,
+      width: 1.25,
+      opacity: 0.85,
+      tone: 'primary',
+    },
+    {
+      d: 'M 320 1380 C 390 1296, 455 1252, 492 1174 C 520 1116, 480 1064, 522 1010',
+      start: 0.14,
+      end: 0.7,
+      width: 0.85,
+      opacity: 0.55,
+      tone: 'muted',
+    },
+    // Ancient clay oil lamp on stone plinth
+    {
+      d: 'M 365 1140 C 385 1116, 455 1116, 492 1142 Q 465 1170 400 1170 Q 370 1164 365 1140 Z M 348 1140 Q 362 1116 378 1140',
+      start: 0.24,
+      end: 0.76,
+      width: 1.35,
+      opacity: 0.94,
+      tone: 'accent',
+    },
+    // Gentle flame & radiance arcs
+    {
+      d: 'M 492 1138 Q 505 1106 496 1084 Q 480 1108 492 1138 Z',
+      start: 0.34,
+      end: 0.82,
+      width: 1.25,
+      opacity: 0.96,
+      tone: 'accent',
+      incense: true,
+    },
+    {
+      d: 'M 436 1094 A 62 62 0 0 1 552 1094 M 404 1076 A 94 94 0 0 1 584 1076',
+      start: 0.42,
+      end: 0.9,
+      width: 0.75,
+      opacity: 0.52,
+      tone: 'accent',
+      dashed: true,
+    },
+  ],
+
+  yoke_and_rest: [
+    // Quiet meadow horizon
+    {
+      d: 'M 40 1250 Q 260 1196 450 1226 Q 660 1252 860 1205',
+      start: 0.06,
+      end: 0.56,
+      width: 1.1,
+      opacity: 0.72,
+      tone: 'primary',
+    },
+    // Carved wooden yoke resting gently on earth
+    {
+      d: 'M 210 1142 Q 330 1078 450 1118 Q 570 1078 690 1142 L 682 1176 Q 570 1118 450 1152 Q 330 1118 218 1176 Z',
+      start: 0.18,
+      end: 0.74,
+      width: 1.4,
+      opacity: 0.94,
+      tone: 'accent',
+    },
+    {
+      d: 'M 280 1158 Q 272 1226 322 1226 Q 368 1226 360 1146 M 540 1146 Q 532 1226 580 1226 Q 628 1226 620 1158',
+      start: 0.3,
+      end: 0.82,
+      width: 1.15,
+      opacity: 0.82,
+      tone: 'primary',
+    },
+    // Wild meadow grass tufts
+    {
+      d: 'M 150 1234 Q 142 1192 134 1176 M 150 1234 L 152 1170 M 748 1222 Q 740 1184 734 1168 M 748 1222 Q 758 1184 766 1172',
+      start: 0.4,
+      end: 0.9,
+      width: 0.95,
+      opacity: 0.7,
+      tone: 'primary',
+      sway: true,
+    },
+  ],
+
+  cross_dawn: [
+    // Hilltop crest
+    {
+      d: 'M 40 1310 Q 250 1170 450 1154 Q 650 1170 860 1310',
+      start: 0.06,
+      end: 0.56,
+      width: 1.2,
+      opacity: 0.82,
+      tone: 'primary',
+    },
+    // Simple hand-inked cross on hill
+    {
+      d: 'M 450 1156 L 450 860 M 356 958 L 544 958',
+      start: 0.18,
+      end: 0.68,
+      width: 1.5,
+      opacity: 0.96,
+      tone: 'accent',
+    },
+    // Dawn concentric arcs behind crest
+    {
+      d: 'M 270 1165 A 180 180 0 0 1 630 1165 M 200 1185 A 250 250 0 0 1 700 1185',
+      start: 0.3,
+      end: 0.86,
+      width: 0.85,
+      opacity: 0.52,
+      tone: 'accent',
+      dashed: true,
+    },
+  ],
+
+  vine_and_branches: [
+    // Trellis & gnarled vine stock
+    {
+      d: 'M 120 1270 L 780 1270 M 446 1270 C 430 1190, 466 1118, 444 1030 C 430 976, 464 934, 450 890',
+      start: 0.08,
+      end: 0.6,
+      width: 1.4,
+      opacity: 0.92,
+      tone: 'accent',
+    },
+    // Spreading branches left & right
+    {
+      d: 'M 446 1085 Q 330 1052 210 1088 Q 160 1102 124 1080 M 452 1034 Q 570 996 686 1036 Q 740 1052 778 1024',
+      start: 0.2,
+      end: 0.74,
+      width: 1.15,
+      opacity: 0.85,
+      tone: 'primary',
+      sway: true,
+    },
+    // Vine tendrils & grape clusters
+    {
+      d: 'M 250 1076 Q 254 1110 240 1126 M 242 1126 A 8 8 0 1 0 258 1126 A 8 8 0 1 0 242 1126 M 258 1126 A 8 8 0 1 0 274 1126 A 8 8 0 1 0 258 1126 M 250 1142 A 8 8 0 1 0 266 1142 A 8 8 0 1 0 250 1142',
+      start: 0.34,
+      end: 0.86,
+      width: 1.0,
+      opacity: 0.85,
+      tone: 'accent',
+      sway: true,
+    },
+    {
+      d: 'M 636 1024 Q 632 1060 644 1078 M 628 1078 A 8 8 0 1 0 644 1078 A 8 8 0 1 0 628 1078 M 644 1078 A 8 8 0 1 0 660 1078 A 8 8 0 1 0 644 1078 M 636 1094 A 8 8 0 1 0 652 1094 A 8 8 0 1 0 636 1094',
+      start: 0.4,
+      end: 0.9,
+      width: 1.0,
+      opacity: 0.85,
+      tone: 'accent',
+      sway: true,
+    },
+  ],
+
+  wheat_harvest: [
+    // Field horizon
+    {
+      d: 'M 40 1280 Q 450 1236 860 1280',
+      start: 0.06,
+      end: 0.52,
+      width: 1.1,
+      opacity: 0.78,
+      tone: 'primary',
+    },
+    // Swaying golden wheat stalks
+    ...[250, 340, 430, 520, 610].map((x, idx) => ({
+      d: `M ${x} 1270 Q ${x + (idx % 2 === 0 ? 18 : -16)} 1120 ${x + (idx % 2 === 0 ? 34 : -26)} 960 M ${x + (idx % 2 === 0 ? 34 : -26)} 960 Q ${x + 12} 996 ${x + 18} 1028 M ${x + (idx % 2 === 0 ? 34 : -26)} 978 Q ${x + 52} 1010 ${x + 40} 1044`,
+      start: 0.16 + idx * 0.06,
+      end: 0.72 + idx * 0.04,
+      width: 1.15,
+      opacity: 0.88,
+      tone: (idx === 2 ? 'accent' : 'primary') as 'accent' | 'primary',
+      sway: true,
+    })),
+  ],
+
+  open_scroll_dove: [
+    // Unrolled parchment scroll
+    {
+      d: 'M 210 1120 L 650 1120 C 680 1120, 690 1160, 660 1164 L 220 1164 C 190 1164, 180 1120, 210 1120 Z M 220 1164 L 220 1296 L 660 1296 L 660 1164 M 244 1312 C 216 1312, 206 1272, 236 1272 L 676 1272 C 706 1272, 696 1312, 668 1312 Z',
+      start: 0.08,
+      end: 0.65,
+      width: 1.25,
+      opacity: 0.9,
+      tone: 'primary',
+    },
+    // Script lines inside scroll
+    {
+      d: 'M 284 1204 L 596 1204 M 284 1232 L 560 1232 M 284 1260 L 510 1260',
+      start: 0.24,
+      end: 0.74,
+      width: 0.75,
+      opacity: 0.45,
+      tone: 'muted',
+    },
+    // Descending dove above scroll
+    {
+      d: 'M 330 980 C 378 948, 424 960, 450 994 C 478 960, 524 948, 572 980 C 534 1004, 494 1006, 466 1018 L 450 1058 L 434 1018 C 406 1006, 366 1004, 330 980 Z',
+      start: 0.34,
+      end: 0.88,
+      width: 1.35,
+      opacity: 0.95,
+      tone: 'accent',
+      wing: true,
+    },
+  ],
+
+  shield_and_fortress: [
+    // Fortress stone battlements behind
+    {
+      d: 'M 140 1280 L 140 1060 L 210 1060 L 210 1086 L 260 1086 L 260 1060 L 640 1060 L 640 1086 L 690 1086 L 690 1060 L 760 1060 L 760 1280 M 80 1280 L 820 1280',
+      start: 0.08,
+      end: 0.6,
+      width: 1.15,
+      opacity: 0.75,
+      tone: 'primary',
+    },
+    // Heraldic shield foreground
+    {
+      d: 'M 330 960 L 570 960 L 570 1126 C 570 1216, 496 1272, 450 1298 C 404 1272, 330 1216, 330 1126 Z',
+      start: 0.22,
+      end: 0.78,
+      width: 1.5,
+      opacity: 0.96,
+      tone: 'accent',
+    },
+    {
+      d: 'M 352 982 L 548 982 L 548 1122 C 548 1196, 488 1244, 450 1268 C 412 1244, 352 1196, 352 1122 Z M 450 998 L 450 1242 M 374 1086 L 526 1086',
+      start: 0.36,
+      end: 0.9,
+      width: 0.9,
+      opacity: 0.65,
+      tone: 'primary',
     },
   ],
 };

@@ -40,9 +40,52 @@ const VALID_MOTIFS = [
   'olive_grove',
   'eagle_soaring',
   'still_waters',
+  'stormy_sea_boat',
+  'lantern_path',
+  'yoke_and_rest',
+  'cross_dawn',
+  'vine_and_branches',
+  'wheat_harvest',
+  'open_scroll_dove',
+  'shield_and_fortress',
 ] as const;
 
 type ValidMotif = (typeof VALID_MOTIFS)[number];
+
+const VALID_SOUND_KINDS = [
+  'bird',
+  'dove',
+  'water',
+  'waves',
+  'rain',
+  'thunder',
+  'chime',
+  'flutter',
+  'rustle',
+  'gust',
+  'crickets',
+  'fire',
+  'footsteps',
+  'horn',
+] as const;
+
+type ValidSoundKind = (typeof VALID_SOUND_KINDS)[number];
+
+function sanitizeSvgPath(d: unknown): string | null {
+  if (typeof d !== 'string') return null;
+  const trimmed = d.trim();
+  if (trimmed.length < 6 || trimmed.length > 900) return null;
+  if (!/^[Mm]\s*-?\d/.test(trimmed)) return null;
+  if (!/^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+\-]+$/.test(trimmed)) return null;
+  // Ensure numbers stay reasonably within our 900x1600 canvas (not wildly offscreen)
+  const nums = trimmed.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums || nums.length < 4) return null;
+  for (const nStr of nums) {
+    const n = Number(nStr);
+    if (!Number.isFinite(n) || n < -200 || n > 1900) return null;
+  }
+  return trimmed;
+}
 
 function isTransientError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
@@ -71,7 +114,6 @@ function formatApiError(err: unknown, fallback: string): string {
       return inner;
     }
   } catch {
-    // Check if raw contains embedded JSON after a prefix
     const jsonStart = raw.indexOf('{');
     if (jsonStart > 0) {
       try {
@@ -124,22 +166,43 @@ async function startServer() {
 
       const ai = getAiClient();
 
-      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait WhatsApp Status video (strictly under ${cappedMax} seconds total when read calmly aloud) based on this user request:
+      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait WhatsApp Status video (strictly under ${cappedMax} seconds total reading pace, with zero voiceover — viewers read silently while listening to ambient environmental sounds) based on this user request:
 
 "${query.trim()}"
 
 Preferred style/translation if a reference was given: ${translation}. (If the user pasted exact scripture text, preserve their exact wording.)
 
 Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual scenes:
-- Keep the total spoken word count concise so calm unhurried narration fits comfortably within ${cappedMax} seconds.
-- Keep each scene's displayed text uncluttered (1 to 3 short poetic lines, max ~14 words per scene) so it reads effortlessly on a portrait screen.
-- Highlight 1 to 2 spiritually resonant words per scene with accent: true (and italic: true where poetic cadence suits).
-- Provide clean "spokenText" for a calm male narrator to read aloud naturally (avoid awkward punctuation). Keep spokenText purely the poetic Scripture so it flows like sacred prayer.
-- Choose the most fitting symbolic visual motif for each scene from: ${VALID_MOTIFS.join(', ')}.`;
+1. SCRIPTURE TEXT:
+   - Keep each scene's displayed text uncluttered (1 to 3 short poetic lines, max ~14 words per scene) so it reads calmly in the upper half of a 9:16 screen.
+   - Highlight 1 to 2 spiritually resonant words per scene with accent: true (and italic: true where poetic cadence suits).
+   - Provide "spokenText" as plain readable text of the scene for summary display.
+
+2. VERSE-MATCHED FINE-INK SVG ILLUSTRATION ("motif" AND "customStrokes"):
+   - Choose the closest fallback "motif" from: ${VALID_MOTIFS.join(', ')}.
+   - ALSO compose 6 to 11 bespoke fine-ink SVG path strokes in "customStrokes" that directly illustrate the concrete imagery of THIS exact scene!
+   - Coordinate canvas is 900x1600. The Scripture text sits in the upper half (y: 260..700), so ALL illustration paths MUST sit cleanly in the lower portrait illustration stage: x between 70 and 830, y between 780 and 1380 (horizon/ground around y=1240..1290, centered around x=450).
+   - Style: minimalist architectural/botanical fine-ink technical line drawings (clear recognizable silhouettes: e.g., shepherd & flock, yoke & meadow, lamp on path, waves & boat, vine & grape clusters, shield & wall, cross on hill, olive tree, altar & incense, scroll & dove, bread & cup, lion/crown/throne, etc.).
+   - Use clean SVG path commands (M, L, Q, C, A, Z) with generous negative space. Set tone ("primary" | "accent" | "muted"), start (0.05..0.5), end (0.45..0.95), width (0.7..1.6), opacity (0.4..0.95), and optional motion flag (sway, water, wing, incense, dashed).
+
+3. VERSE-MATCHED SKY, ATMOSPHERE & MOTION ("sky"):
+   - Choose the sky and animation behavior so the ENTIRE frame matches the verse:
+     * mood: "dawn" | "daylight" | "golden-hour" | "storm" | "dusk" | "night"
+     * celestial: "none" | "sun" | "moon" | "starlight" | "light_rays"
+       IMPORTANT: NEVER choose "moon" or "night" unless the verse explicitly refers to night, darkness, moonlight, stars, watchmen, or sleep! For daytime, pastures, sea storms, mountains, eagles, vines, harvests, healing, teaching, or praise verses, use "dawn", "daylight", "golden-hour", or "storm" with celestial "sun", "light_rays", or "none".
+     * clouds: "none" | "light" | "heavy"
+     * weather: "none" | "breeze" | "rain" | "storm" | "embers" | "mist" | "sunbeams" (e.g. storm/waves -> "storm" or "rain"; altar/fire/lamp -> "embers"; still waters/valleys -> "mist"; glory/hope/dawn -> "sunbeams"; fields/trees/birds -> "breeze")
+     * motionMood: "still" | "gentle" | "soaring" | "turbulent" | "rising"
+     * skyWarmth: 0.1..0.55
+
+4. VERSE-MATCHED BACKGROUND NOISES ("soundCues" AND "soundscapeSummary"):
+   - Choose 2 to 3 environmental sound cues per scene from: ${VALID_SOUND_KINDS.join(', ')} that literally match what is happening or pictured in that verse:
+     * bird (songbirds/sparrow), dove (gentle mourning dove coo), water (babbling brook/stream), waves (lapping sea/shoreline surf), rain (soft rainfall & droplets), thunder (distant storm rumble), chime (bronze temple/sanctuary bell), flutter (feathered wings), rustle (leaves/grass/wheat swaying), gust (mountain/desert wind), crickets (quiet night meadow), fire (altar/hearth ember crackle), footsteps (pilgrim path steps), horn (warm distant shofar/horn swell).
+   - Provide "soundscapeSummary": a short 4-8 word poetic description of the noises (e.g., "Gentle stream · Meadow breeze · Distant dove").`;
 
       const composeConfig = {
         systemInstruction:
-          'You are a scholarly biblical curator and sacred film editor. Return accurate Scripture text structured into peaceful, contemplative portrait video scenes.',
+          'You are a scholarly biblical curator, fine-ink architectural illustrator, and acoustic soundscape designer. Return accurate Scripture text paired with custom lower-half SVG line art (900x1600 canvas, y 780..1380), verse-matched sky & weather atmosphere (do NOT add moons/stars to daytime/storm scenes), and verse-authentic ambient sound cues.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -167,11 +230,68 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
                   },
                   spokenText: {
                     type: Type.STRING,
-                    description: 'Exact calm text to be read aloud by the narrator for this scene.',
+                    description: 'Plain text of the scene lines.',
                   },
                   motif: {
                     type: Type.STRING,
                     description: `One of: ${VALID_MOTIFS.join(', ')}`,
+                  },
+                  sky: {
+                    type: Type.OBJECT,
+                    properties: {
+                      mood: { type: Type.STRING },
+                      celestial: { type: Type.STRING },
+                      clouds: { type: Type.STRING },
+                      weather: { type: Type.STRING },
+                      motionMood: { type: Type.STRING },
+                      skyWarmth: { type: Type.NUMBER },
+                    },
+                    required: ['mood', 'celestial', 'clouds', 'weather', 'motionMood'],
+                  },
+                  soundscapeSummary: {
+                    type: Type.STRING,
+                    description: 'Short poetic summary of the background sounds for this scene.',
+                  },
+                  soundCues: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        kind: {
+                          type: Type.STRING,
+                          description: `One of: ${VALID_SOUND_KINDS.join(', ')}`,
+                        },
+                        intensity: {
+                          type: Type.STRING,
+                          description: 'soft | medium | present',
+                        },
+                        timing: {
+                          type: Type.STRING,
+                          description: 'start | middle | throughout',
+                        },
+                      },
+                      required: ['kind'],
+                    },
+                  },
+                  customStrokes: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        d: { type: Type.STRING },
+                        start: { type: Type.NUMBER },
+                        end: { type: Type.NUMBER },
+                        width: { type: Type.NUMBER },
+                        opacity: { type: Type.NUMBER },
+                        tone: { type: Type.STRING },
+                        dashed: { type: Type.BOOLEAN },
+                        sway: { type: Type.BOOLEAN },
+                        incense: { type: Type.BOOLEAN },
+                        water: { type: Type.BOOLEAN },
+                        wing: { type: Type.BOOLEAN },
+                      },
+                      required: ['d', 'start', 'end'],
+                    },
                   },
                   lines: {
                     type: Type.ARRAY,
@@ -189,7 +309,17 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
                     },
                   },
                 },
-                required: ['label', 'reference', 'spokenText', 'motif', 'lines'],
+                required: [
+                  'label',
+                  'reference',
+                  'spokenText',
+                  'motif',
+                  'sky',
+                  'soundCues',
+                  'soundscapeSummary',
+                  'customStrokes',
+                  'lines',
+                ],
               },
             },
           },
@@ -239,14 +369,129 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
           reference?: string;
           spokenText?: string;
           motif?: string;
+          sky?: {
+            mood?: string;
+            celestial?: string;
+            clouds?: string;
+            weather?: string;
+            motionMood?: string;
+            skyWarmth?: number;
+          };
+          soundscapeSummary?: string;
+          soundCues?: Array<{
+            kind?: string;
+            intensity?: string;
+            timing?: string;
+          }>;
+          customStrokes?: Array<{
+            d?: string;
+            start?: number;
+            end?: number;
+            width?: number;
+            opacity?: number;
+            tone?: string;
+            dashed?: boolean;
+            sway?: boolean;
+            incense?: boolean;
+            water?: boolean;
+            wing?: boolean;
+          }>;
           lines?: Array<Array<{ text: string; accent?: boolean; italic?: boolean }>>;
         }>;
       };
+
+      const VALID_MOODS = ['dawn', 'daylight', 'golden-hour', 'storm', 'dusk', 'night'] as const;
+      const VALID_CELESTIALS = ['none', 'sun', 'moon', 'starlight', 'light_rays'] as const;
+      const VALID_CLOUDS = ['none', 'light', 'heavy'] as const;
+      const VALID_WEATHERS = ['none', 'breeze', 'rain', 'storm', 'embers', 'mist', 'sunbeams'] as const;
+      const VALID_MOTIONS = ['still', 'gentle', 'soaring', 'turbulent', 'rising'] as const;
 
       const sanitizedScenes = (parsed.scenes ?? []).map((sc, idx) => {
         const motif: ValidMotif = VALID_MOTIFS.includes(sc.motif as ValidMotif)
           ? (sc.motif as ValidMotif)
           : VALID_MOTIFS[idx % VALID_MOTIFS.length];
+
+        const rawSky = sc.sky;
+        const mood = VALID_MOODS.includes(rawSky?.mood as (typeof VALID_MOODS)[number])
+          ? (rawSky!.mood as (typeof VALID_MOODS)[number])
+          : 'daylight';
+        const celestial = VALID_CELESTIALS.includes(
+          rawSky?.celestial as (typeof VALID_CELESTIALS)[number]
+        )
+          ? (rawSky!.celestial as (typeof VALID_CELESTIALS)[number])
+          : 'none';
+        const clouds = VALID_CLOUDS.includes(rawSky?.clouds as (typeof VALID_CLOUDS)[number])
+          ? (rawSky!.clouds as (typeof VALID_CLOUDS)[number])
+          : 'light';
+        const weather = VALID_WEATHERS.includes(rawSky?.weather as (typeof VALID_WEATHERS)[number])
+          ? (rawSky!.weather as (typeof VALID_WEATHERS)[number])
+          : 'none';
+        const motionMood = VALID_MOTIONS.includes(
+          rawSky?.motionMood as (typeof VALID_MOTIONS)[number]
+        )
+          ? (rawSky!.motionMood as (typeof VALID_MOTIONS)[number])
+          : 'gentle';
+        const skyWarmth = Number.isFinite(rawSky?.skyWarmth)
+          ? Math.max(0.08, Math.min(0.6, Number(rawSky!.skyWarmth)))
+          : mood === 'dawn' || mood === 'golden-hour'
+            ? 0.42
+            : 0.25;
+        const starDensity =
+          celestial === 'starlight'
+            ? 0.9
+            : mood === 'night'
+              ? 0.85
+              : mood === 'dusk'
+                ? 0.28
+                : 0;
+
+        const customStrokes = (sc.customStrokes ?? [])
+          .map((st, sIdx) => {
+            const cleanD = sanitizeSvgPath(st.d);
+            if (!cleanD) return null;
+            const start = Number.isFinite(st.start)
+              ? Math.max(0.02, Math.min(0.65, Number(st.start)))
+              : Math.min(0.45, 0.06 + sIdx * 0.04);
+            const end = Number.isFinite(st.end)
+              ? Math.max(start + 0.15, Math.min(0.95, Number(st.end)))
+              : Math.min(0.92, start + 0.45);
+            const tone =
+              st.tone === 'accent' || st.tone === 'muted' || st.tone === 'primary'
+                ? st.tone
+                : sIdx % 3 === 1
+                  ? 'accent'
+                  : 'primary';
+            return {
+              d: cleanD,
+              start,
+              end,
+              width: Number.isFinite(st.width) ? Math.max(0.6, Math.min(2.0, Number(st.width))) : 1.15,
+              opacity: Number.isFinite(st.opacity) ? Math.max(0.25, Math.min(1, Number(st.opacity))) : 0.85,
+              tone,
+              dashed: Boolean(st.dashed),
+              sway: Boolean(st.sway),
+              incense: Boolean(st.incense),
+              water: Boolean(st.water),
+              wing: Boolean(st.wing),
+            };
+          })
+          .filter((s): s is NonNullable<typeof s> => s !== null);
+
+        const soundCues = (sc.soundCues ?? [])
+          .filter((c): c is { kind: ValidSoundKind; intensity?: string; timing?: string } =>
+            VALID_SOUND_KINDS.includes(c.kind as ValidSoundKind)
+          )
+          .slice(0, 4)
+          .map((c) => ({
+            kind: c.kind,
+            intensity: (['soft', 'medium', 'present'].includes(c.intensity ?? '')
+              ? c.intensity
+              : 'medium') as 'soft' | 'medium' | 'present',
+            timing: (['start', 'middle', 'throughout'].includes(c.timing ?? '')
+              ? c.timing
+              : 'throughout') as 'start' | 'middle' | 'throughout',
+          }));
+
         return {
           label: sc.label || `Scene ${idx + 1}`,
           reference: sc.reference || parsed.title || 'SCRIPTURE',
@@ -257,6 +502,21 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
               .join(' ')
               .trim(),
           motif,
+          sky: {
+            mood,
+            celestial,
+            celestialX: idx % 2 === 0 ? 74 : 26,
+            celestialY: celestial === 'light_rays' ? 12 : 15,
+            celestialScale: 0.92,
+            clouds,
+            weather,
+            motionMood,
+            skyWarmth,
+            starDensity,
+          },
+          customStrokes: customStrokes.length >= 3 ? customStrokes : undefined,
+          soundCues: soundCues.length > 0 ? soundCues : undefined,
+          soundscapeSummary: sc.soundscapeSummary?.trim() || undefined,
           lines:
             sc.lines && sc.lines.length > 0
               ? sc.lines

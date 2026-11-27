@@ -9,13 +9,12 @@ import {
   Play,
   RotateCcw,
   Sparkles,
-  UserCheck,
   Volume2,
   VolumeX,
   Wind,
   X,
 } from 'lucide-react';
-import { SacredSoundscape } from '../audio/sacredSoundscape';
+import { SacredSoundscape, SoundscapeMode } from '../audio/sacredSoundscape';
 import {
   buildProgramFromBlueprints,
   COLOR_PALETTES,
@@ -24,8 +23,10 @@ import {
   fitProgramToMaxDuration,
   getSceneAtTime,
   IllustrationMotif,
+  MotifStroke,
   PaletteId,
-  recalibrateProgramDurations,
+  SceneSkyConfig,
+  SceneSoundCue,
   SUGGESTED_VERSES,
   TextSegment,
   TranslationKey,
@@ -42,13 +43,15 @@ function formatTime(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, '0')}`;
 }
 
-type MaleVoiceName = 'Charon' | 'Fenrir';
-
 interface ComposedSceneResponse {
   label: string;
   reference: string;
   spokenText: string;
   motif: IllustrationMotif;
+  sky?: Partial<SceneSkyConfig>;
+  customStrokes?: MotifStroke[];
+  soundCues?: SceneSoundCue[];
+  soundscapeSummary?: string;
   lines: TextSegment[][];
 }
 
@@ -61,16 +64,12 @@ interface ComposedResponse {
 export const DevotionalPlayer: React.FC = () => {
   const [translation, setTranslation] = useState<TranslationKey>('ESV');
   const [paletteId, setPaletteId] = useState<PaletteId>('cedar-copper');
-  const [maleVoice, setMaleVoice] = useState<MaleVoiceName>('Charon');
   const [maxDurationSec, setMaxDurationSec] = useState<30 | 60>(60);
   const [signature, setSignature] = useState('');
 
   const [program, setProgram] = useState<DevotionalProgram>(() =>
     fitProgramToMaxDuration(createPsalm84Program('ESV'), 60)
   );
-  const [voiceBuffers, setVoiceBuffers] = useState<(AudioBuffer | null)[]>([]);
-  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const [verseQuery, setVerseQuery] = useState('');
   const [isComposing, setIsComposing] = useState(false);
@@ -82,7 +81,7 @@ export const DevotionalPlayer: React.FC = () => {
   const [currentTime, setCurrentTime] = useState(0);
 
   const [isMuted, setIsMuted] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [soundscapeMode, setSoundscapeMode] = useState<SoundscapeMode>('nature-focus');
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [ambienceEnabled, setAmbienceEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -127,8 +126,8 @@ export const DevotionalPlayer: React.FC = () => {
   }, [program]);
 
   useEffect(() => {
-    soundscapeRef.current?.setVoiceEnabled(voiceEnabled);
-  }, [voiceEnabled]);
+    soundscapeRef.current?.setSoundscapeMode(soundscapeMode);
+  }, [soundscapeMode]);
 
   useEffect(() => {
     soundscapeRef.current?.setMusicEnabled(musicEnabled);
@@ -173,71 +172,7 @@ export const DevotionalPlayer: React.FC = () => {
     }
   }, [isPlaying, scheduleHideControls]);
 
-  // Generate calm male TTS narration for every scene (batched in pairs to respect rate limits)
-  const generateNarrationForProgram = useCallback(
-    async (
-      targetProgram: DevotionalProgram,
-      chosenVoice: MaleVoiceName
-    ): Promise<{ updatedProgram: DevotionalProgram; buffers: (AudioBuffer | null)[] }> => {
-      setVoiceStatus('loading');
-      setVoiceError(null);
 
-      try {
-        const engine = soundscapeRef.current;
-        if (!engine) throw new Error('Audio engine not initialized');
-        await engine.init();
-
-        const results: (AudioBuffer | null)[] = new Array(targetProgram.scenes.length).fill(null);
-
-        for (let i = 0; i < targetProgram.scenes.length; i += 2) {
-          const batch = targetProgram.scenes.slice(i, i + 2);
-          const batchBuffers = await Promise.all(
-            batch.map(async (scene) => {
-              const res = await fetch('/api/devotional/voice', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  text: scene.spokenText,
-                  voiceName: chosenVoice,
-                }),
-              });
-              const rawText = await res.text();
-              let payload: { audioBase64?: string; error?: string } = {};
-              try {
-                payload = JSON.parse(rawText);
-              } catch {
-                payload = { error: rawText || `Server error (${res.status})` };
-              }
-              if (!res.ok || !payload.audioBase64) {
-                throw new Error(payload.error || 'Voice generation failed.');
-              }
-              return await engine.decodeWavBase64(payload.audioBase64);
-            })
-          );
-          batchBuffers.forEach((buf, offset) => {
-            results[i + offset] = buf;
-          });
-        }
-
-        const durations = results.map((b) => b?.duration);
-        const calibrated = recalibrateProgramDurations(targetProgram, durations, maxDurationSec);
-
-        engine.setVoiceBuffers(results);
-        engine.setProgram(calibrated);
-        setVoiceBuffers(results);
-        setProgram(calibrated);
-        setVoiceStatus('ready');
-
-        return { updatedProgram: calibrated, buffers: results };
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Unable to generate voice narration.';
-        setVoiceStatus('error');
-        setVoiceError(msg);
-        return { updatedProgram: targetProgram, buffers: [] };
-      }
-    },
-    [maxDurationSec]
-  );
 
   // Playback loop
   useEffect(() => {
@@ -276,29 +211,20 @@ export const DevotionalPlayer: React.FC = () => {
     return () => window.cancelAnimationFrame(rafId);
   }, [isPlaying, program]);
 
-  const startExperience = useCallback(
-    async (withVoice = true) => {
-      setIsMuted(false);
-      setVoiceEnabled(withVoice);
-      await soundscapeRef.current?.init();
-
-      if (withVoice && voiceStatus !== 'ready') {
-        await generateNarrationForProgram(program, maleVoice);
-      }
-
-      soundscapeRef.current?.setMuted(false);
-      soundscapeRef.current?.resetTimeline(0);
-      setHasStarted(true);
-      setHasFinished(false);
-      setCurrentTime(0);
-      setIsPlaying(true);
-    },
-    [generateNarrationForProgram, maleVoice, program, voiceStatus]
-  );
+  const startExperience = useCallback(async () => {
+    setIsMuted(false);
+    await soundscapeRef.current?.init();
+    soundscapeRef.current?.setMuted(false);
+    soundscapeRef.current?.resetTimeline(0);
+    setHasStarted(true);
+    setHasFinished(false);
+    setCurrentTime(0);
+    setIsPlaying(true);
+  }, []);
 
   const togglePlay = useCallback(async () => {
     if (!hasStarted) {
-      await startExperience(voiceEnabled);
+      await startExperience();
       return;
     }
     if (hasFinished) {
@@ -310,7 +236,7 @@ export const DevotionalPlayer: React.FC = () => {
     }
     await soundscapeRef.current?.init();
     setIsPlaying((p) => !p);
-  }, [hasFinished, hasStarted, startExperience, voiceEnabled]);
+  }, [hasFinished, hasStarted, startExperience]);
 
   const seekTo = useCallback(
     async (time: number) => {
@@ -359,7 +285,6 @@ export const DevotionalPlayer: React.FC = () => {
 
       setIsPlaying(false);
       setComposeError(null);
-      setVoiceError(null);
       setIsComposing(true);
       setExportError(null);
 
@@ -369,15 +294,11 @@ export const DevotionalPlayer: React.FC = () => {
         if (q.toLowerCase() === 'psalm 84:1-3' || q.toLowerCase() === 'psalm 84:1–3') {
           const fresh = fitProgramToMaxDuration(createPsalm84Program(translation), maxDurationSec);
           setProgram(fresh);
-          setVoiceBuffers([]);
-          setVoiceStatus('idle');
           setCurrentTime(0);
           setHasStarted(true);
           setHasFinished(false);
           setIsComposing(false);
-          if (voiceEnabled) {
-            await generateNarrationForProgram(fresh, maleVoice);
-          }
+          soundscapeRef.current?.setProgram(fresh);
           soundscapeRef.current?.resetTimeline(0);
           setIsPlaying(true);
           return;
@@ -399,16 +320,27 @@ export const DevotionalPlayer: React.FC = () => {
           throw new Error(data?.error || 'Unable to compose that Scripture passage.');
         }
 
-        const blueprints = data.scenes.map((sc, idx) => ({
-          id: `custom-${idx}`,
-          label: sc.label,
-          reference: sc.reference,
-          subtitle: idx === 0 ? data.subtitle : undefined,
-          spokenText: sc.spokenText,
-          motif: sc.motif,
-          duration: maxDurationSec <= 30 ? 5.2 : 7.0,
-          lines: sc.lines,
-        }));
+        const blueprints = data.scenes.map((sc, idx) => {
+          const words = sc.spokenText.trim().split(/\s+/).filter(Boolean).length;
+          const readingDur =
+            maxDurationSec <= 30
+              ? Math.max(4.6, Math.min(7.5, 3.2 + words * 0.25))
+              : Math.max(5.8, Math.min(10.5, 4.0 + words * 0.32));
+          return {
+            id: `custom-${idx}`,
+            label: sc.label,
+            reference: sc.reference,
+            subtitle: idx === 0 ? data.subtitle : undefined,
+            spokenText: sc.spokenText,
+            motif: sc.motif,
+            sky: sc.sky,
+            customStrokes: sc.customStrokes,
+            soundCues: sc.soundCues,
+            soundscapeSummary: sc.soundscapeSummary,
+            duration: readingDur,
+            lines: sc.lines,
+          };
+        });
 
         const nextProg = fitProgramToMaxDuration(
           buildProgramFromBlueprints(data.title, data.subtitle, translation, blueprints),
@@ -416,16 +348,12 @@ export const DevotionalPlayer: React.FC = () => {
         );
 
         setProgram(nextProg);
-        setVoiceBuffers([]);
-        setVoiceStatus('idle');
         setCurrentTime(0);
         setHasStarted(true);
         setHasFinished(false);
         setIsComposing(false);
 
-        if (voiceEnabled) {
-          await generateNarrationForProgram(nextProg, maleVoice);
-        }
+        soundscapeRef.current?.setProgram(nextProg);
         soundscapeRef.current?.resetTimeline(0);
         setIsPlaying(true);
       } catch (err: unknown) {
@@ -435,17 +363,14 @@ export const DevotionalPlayer: React.FC = () => {
         setIsComposing(false);
       }
     },
-    [generateNarrationForProgram, maleVoice, maxDurationSec, translation, verseQuery, voiceEnabled]
+    [maxDurationSec, translation, verseQuery]
   );
 
   const handleMaxDurationChange = (nextCap: 30 | 60) => {
     setMaxDurationSec(nextCap);
     setIsPlaying(false);
     setCurrentTime(0);
-    if (voiceBuffers.length > 0) {
-      const durations = voiceBuffers.map((b) => b?.duration);
-      setProgram((prev) => recalibrateProgramDurations(prev, durations, nextCap));
-    } else if (program.title.startsWith('Psalm 84')) {
+    if (program.title.startsWith('Psalm 84')) {
       setProgram(fitProgramToMaxDuration(createPsalm84Program(translation), nextCap));
     } else {
       setProgram((prev) => fitProgramToMaxDuration(prev, nextCap));
@@ -453,29 +378,13 @@ export const DevotionalPlayer: React.FC = () => {
   };
 
   // Switch translation on default Psalm 84 smoothly
-  const handleTranslationChange = async (nextTrans: TranslationKey) => {
+  const handleTranslationChange = (nextTrans: TranslationKey) => {
     if (nextTrans === translation) return;
     setTranslation(nextTrans);
     if (program.title.startsWith('Psalm 84')) {
       setIsPlaying(false);
-      const fresh = createPsalm84Program(nextTrans);
+      const fresh = fitProgramToMaxDuration(createPsalm84Program(nextTrans), maxDurationSec);
       setProgram(fresh);
-      setVoiceBuffers([]);
-      setVoiceStatus('idle');
-      setCurrentTime(0);
-      if (hasStarted) {
-        await generateNarrationForProgram(fresh, maleVoice);
-      }
-    }
-  };
-
-  const handleVoiceActorChange = async (nextVoice: MaleVoiceName) => {
-    if (nextVoice === maleVoice) return;
-    setMaleVoice(nextVoice);
-    if (voiceStatus === 'ready' || hasStarted) {
-      setIsPlaying(false);
-      await generateNarrationForProgram(program, nextVoice);
-      soundscapeRef.current?.resetTimeline(0);
       setCurrentTime(0);
     }
   };
@@ -492,25 +401,13 @@ export const DevotionalPlayer: React.FC = () => {
     exportAbortRef.current = controller;
 
     try {
-      let activeProgram = program;
-      let activeBuffers = voiceBuffers;
-
-      if (voiceEnabled && voiceStatus !== 'ready') {
-        const res = await generateNarrationForProgram(program, maleVoice);
-        activeProgram = res.updatedProgram;
-        activeBuffers = res.buffers;
-      }
-
-      if (controller.signal.aborted) return;
-
       const result = await exportPortraitVideo({
-        program: activeProgram,
+        program,
         palette,
         soundscape: soundscapeRef.current,
-        voiceBuffers: activeBuffers,
-        voiceEnabled,
         musicEnabled,
         ambienceEnabled,
+        soundscapeMode,
         signature,
         onProgress: (ratio) => setExportProgress(ratio),
         signal: controller.signal,
@@ -655,10 +552,8 @@ export const DevotionalPlayer: React.FC = () => {
                 <ScriptureOverlay
                   scene={currentScene}
                   sceneProgress={sceneProgress}
-                  elapsedInScene={Math.max(0, currentTime - currentScene.startTime)}
                   isFinalScene={currentScene.index === program.scenes.length - 1}
                   palette={palette}
-                  voiceEnabled={voiceEnabled}
                   signature={signature}
                   reducedMotion={reducedMotion}
                 />
@@ -696,13 +591,12 @@ export const DevotionalPlayer: React.FC = () => {
                     className="mt-2 font-serif text-xs tracking-[0.12em]"
                     style={{ color: palette.textMuted }}
                   >
-                    9:16 WhatsApp Status · Calm Male Voice
+                    9:16 WhatsApp Status · Verse-Matched Soundscape
                   </p>
 
                   <button
                     type="button"
-                    onClick={() => void startExperience(true)}
-                    disabled={voiceStatus === 'loading'}
+                    onClick={() => void startExperience()}
                     className="mt-7 inline-flex items-center gap-2.5 border px-5 py-2.5 font-serif text-xs uppercase tracking-[0.16em] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     style={{
                       borderColor: palette.stroke,
@@ -712,12 +606,8 @@ export const DevotionalPlayer: React.FC = () => {
                       color: palette.textPrimary,
                     }}
                   >
-                    {voiceStatus === 'loading' ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" style={{ color: palette.accent }} />
-                    )}
-                    {voiceStatus === 'loading' ? 'Preparing Voice…' : 'Begin with Voice'}
+                    <Play className="h-3.5 w-3.5" style={{ color: palette.accent }} />
+                    Begin Contemplation
                   </button>
                 </div>
               )}
@@ -940,7 +830,7 @@ export const DevotionalPlayer: React.FC = () => {
             )}
           </section>
 
-          {/* 2. Color Scheme & Calm Male Voice Settings */}
+          {/* 2. Color Scheme & Verse Soundscape Settings */}
           <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Color Palette Selector */}
             <div className="border border-[#D0966B]/20 bg-[#0B1412] p-5">
@@ -983,89 +873,70 @@ export const DevotionalPlayer: React.FC = () => {
               </div>
             </div>
 
-            {/* Calm Male Voice & Audio Mix */}
+            {/* Verse-Matched Environmental Soundscape */}
             <div className="border border-[#D0966B]/20 bg-[#0B1412] p-5 flex flex-col justify-between">
               <div>
                 <h2 className="font-serif text-base font-normal text-[#F4EFE6] mb-3">
-                  03. Calm Male Voice &amp; Score
+                  03. Verse Soundscape
                 </h2>
 
                 <div className="flex items-center gap-2 mb-3">
-                  {(['Charon', 'Fenrir'] as MaleVoiceName[]).map((voice) => (
+                  {([
+                    { id: 'nature-focus', label: 'Nature Focus' },
+                    { id: 'balanced', label: 'Balanced Score' },
+                  ] as const).map((mode) => (
                     <button
-                      key={voice}
+                      key={mode.id}
                       type="button"
-                      onClick={() => void handleVoiceActorChange(voice)}
-                      className={`flex-1 border px-3 py-2 font-serif text-xs uppercase tracking-[0.14em] transition-colors cursor-pointer whitespace-nowrap ${
-                        maleVoice === voice
+                      onClick={() => setSoundscapeMode(mode.id)}
+                      className={`flex-1 border px-3 py-2 font-serif text-xs uppercase tracking-[0.12em] transition-colors cursor-pointer whitespace-nowrap ${
+                        soundscapeMode === mode.id
                           ? 'border-[#E7B188]/70 bg-[#D0966B]/15 text-[#F4EFE6]'
                           : 'border-[#D0966B]/20 text-[#F4EFE6]/65 hover:text-[#F4EFE6]'
                       }`}
                     >
-                      {voice === 'Charon' ? 'Charon · Deep' : 'Fenrir · Warm'}
+                      {mode.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setVoiceEnabled((v) => !v)}
-                    className={`inline-flex items-center justify-center gap-1.5 border px-2.5 py-2 font-serif text-xs tracking-[0.06em] cursor-pointer transition-colors whitespace-nowrap ${
-                      voiceEnabled
-                        ? 'border-[#D0966B]/50 text-[#E7B188]'
-                        : 'border-[#D0966B]/15 text-[#F4EFE6]/45'
-                    }`}
-                  >
-                    <UserCheck className="h-3.5 w-3.5" />
-                    Voice
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMusicEnabled((m) => !m)}
-                    className={`inline-flex items-center justify-center gap-1.5 border px-2.5 py-2 font-serif text-xs tracking-[0.06em] cursor-pointer transition-colors whitespace-nowrap ${
-                      musicEnabled
-                        ? 'border-[#D0966B]/50 text-[#E7B188]'
-                        : 'border-[#D0966B]/15 text-[#F4EFE6]/45'
-                    }`}
-                  >
-                    <Music className="h-3.5 w-3.5" />
-                    Piano
-                  </button>
+                <div className="grid grid-cols-2 gap-2 mb-3">
                   <button
                     type="button"
                     onClick={() => setAmbienceEnabled((a) => !a)}
-                    className={`inline-flex items-center justify-center gap-1.5 border px-2.5 py-2 font-serif text-xs tracking-[0.06em] cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center justify-center gap-1.5 border px-3 py-2 font-serif text-xs tracking-[0.06em] cursor-pointer transition-colors whitespace-nowrap ${
                       ambienceEnabled
                         ? 'border-[#D0966B]/50 text-[#E7B188]'
                         : 'border-[#D0966B]/15 text-[#F4EFE6]/45'
                     }`}
                   >
                     <Wind className="h-3.5 w-3.5" />
-                    SFX
+                    Verse Noises
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMusicEnabled((m) => !m)}
+                    className={`inline-flex items-center justify-center gap-1.5 border px-3 py-2 font-serif text-xs tracking-[0.06em] cursor-pointer transition-colors whitespace-nowrap ${
+                      musicEnabled
+                        ? 'border-[#D0966B]/50 text-[#E7B188]'
+                        : 'border-[#D0966B]/15 text-[#F4EFE6]/45'
+                    }`}
+                  >
+                    <Music className="h-3.5 w-3.5" />
+                    Piano &amp; Pad
                   </button>
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#D0966B]/15 flex items-center justify-between gap-3">
-                <span className="font-serif text-xs text-[#F4EFE6]/60">
-                  {voiceStatus === 'loading' && 'Generating male voice…'}
-                  {voiceStatus === 'ready' && `Voice ready (${maleVoice})`}
-                  {voiceStatus === 'idle' && 'Voice generates on play or download'}
-                  {voiceStatus === 'error' && 'Voice unavailable'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void generateNarrationForProgram(program, maleVoice)}
-                  disabled={voiceStatus === 'loading'}
-                  className="font-serif text-xs uppercase tracking-[0.14em] text-[#E7B188] hover:underline disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {voiceStatus === 'ready' ? 'Regenerate' : 'Generate Voice'}
-                </button>
+              <div className="pt-2.5 border-t border-[#D0966B]/15">
+                <p className="font-serif text-[11px] uppercase tracking-[0.16em] text-[#D0966B]/70 mb-1">
+                  Active Scene Soundscape
+                </p>
+                <p className="font-serif text-xs text-[#F4EFE6]/75 leading-relaxed">
+                  {currentScene.soundscapeSummary ||
+                    'Environmental audio matched to the verse imagery'}
+                </p>
               </div>
-              {voiceError && (
-                <p className="mt-2 font-serif text-xs text-[#E8A598]">{voiceError}</p>
-              )}
             </div>
           </section>
 
@@ -1077,7 +948,7 @@ export const DevotionalPlayer: React.FC = () => {
                   04. Download for WhatsApp Status
                 </h2>
                 <p className="mt-1 font-serif text-xs sm:text-sm text-[#F4EFE6]/60">
-                  720×1280 portrait video (up to 60s max) with voice, piano, and background SFX.
+                  720×1280 portrait video (up to 60s max) with verse-matched soundscape and ambient score.
                 </p>
               </div>
 
@@ -1212,9 +1083,16 @@ export const DevotionalPlayer: React.FC = () => {
                     >
                       0{sc.index + 1} · {sc.label}
                     </span>
-                    <span className="flex-1 font-serif text-sm text-[#F4EFE6]/80 truncate">
-                      {sc.spokenText}
-                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-serif text-sm text-[#F4EFE6]/85 truncate">
+                        {sc.spokenText}
+                      </div>
+                      {sc.soundscapeSummary && (
+                        <div className="mt-0.5 font-serif text-xs text-[#D0966B]/70 truncate">
+                          {sc.soundscapeSummary}
+                        </div>
+                      )}
+                    </div>
                     <span className="font-serif text-xs text-[#F4EFE6]/45 tabular-nums shrink-0">
                       {formatTime(sc.startTime)}
                     </span>
