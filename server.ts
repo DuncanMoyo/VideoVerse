@@ -157,7 +157,7 @@ async function startServer() {
         translation?: 'ESV' | 'KJV';
         maxDurationSec?: number;
       };
-      const cappedMax = Math.max(20, Math.min(60, Number(maxDurationSec) || 60));
+      const cappedMax = Math.max(30, Math.min(60, Number(maxDurationSec) || 60));
 
       if (!query || typeof query !== 'string' || !query.trim()) {
         res.status(400).json({ error: 'Please enter a Bible verse reference or scripture text.' });
@@ -166,7 +166,7 @@ async function startServer() {
 
       const ai = getAiClient();
 
-      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait WhatsApp Status video (strictly under ${cappedMax} seconds total reading pace, with zero voiceover — viewers read silently while listening to ambient environmental sounds) based on this user request:
+      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait WhatsApp Status video (strictly between 30 seconds minimum and ${cappedMax} seconds maximum reading pace, with zero voiceover — viewers read silently while listening to ambient environmental sounds) based on this user request:
 
 "${query.trim()}"
 

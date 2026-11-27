@@ -460,14 +460,27 @@ export function buildProgramFromBlueprints(
   };
 }
 
+export const MIN_VIDEO_DURATION_SEC = 30;
+export const MAX_VIDEO_DURATION_SEC = 60;
+
 export function fitProgramToMaxDuration(
   program: DevotionalProgram,
   maxDurationSec: number
 ): DevotionalProgram {
-  const cap = Math.max(10, Math.min(60, maxDurationSec));
-  if (program.totalDuration <= cap) return program;
+  const cap = Math.max(
+    MIN_VIDEO_DURATION_SEC,
+    Math.min(MAX_VIDEO_DURATION_SEC, maxDurationSec)
+  );
+  if (
+    program.totalDuration >= MIN_VIDEO_DURATION_SEC &&
+    program.totalDuration <= cap
+  ) {
+    return program;
+  }
 
-  const scale = cap / program.totalDuration;
+  const target =
+    program.totalDuration < MIN_VIDEO_DURATION_SEC ? MIN_VIDEO_DURATION_SEC : cap;
+  const scale = target / Math.max(1, program.totalDuration);
   let cursor = 0;
   const scaledScenes: PsalmScene[] = program.scenes.map((scene) => {
     const dur = (scene.endTime - scene.startTime) * scale;

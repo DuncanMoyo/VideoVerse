@@ -102,6 +102,7 @@ export const DevotionalPlayer: React.FC = () => {
   const hideTimerRef = useRef<number | null>(null);
   const lastRafRef = useRef<number | null>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
+  const baseProgramRef = useRef<DevotionalProgram>(createPsalm84Program('ESV'));
 
   const palette = COLOR_PALETTES[paletteId];
 
@@ -292,7 +293,9 @@ export const DevotionalPlayer: React.FC = () => {
         await soundscapeRef.current?.init();
 
         if (q.toLowerCase() === 'psalm 84:1-3' || q.toLowerCase() === 'psalm 84:1–3') {
-          const fresh = fitProgramToMaxDuration(createPsalm84Program(translation), maxDurationSec);
+          const basePsalm = createPsalm84Program(translation);
+          baseProgramRef.current = basePsalm;
+          const fresh = fitProgramToMaxDuration(basePsalm, maxDurationSec);
           setProgram(fresh);
           setCurrentTime(0);
           setHasStarted(true);
@@ -324,8 +327,8 @@ export const DevotionalPlayer: React.FC = () => {
           const words = sc.spokenText.trim().split(/\s+/).filter(Boolean).length;
           const readingDur =
             maxDurationSec <= 30
-              ? Math.max(4.6, Math.min(7.5, 3.2 + words * 0.25))
-              : Math.max(5.8, Math.min(10.5, 4.0 + words * 0.32));
+              ? Math.max(6.2, Math.min(10.0, 4.2 + words * 0.34))
+              : Math.max(7.5, Math.min(13.5, 5.2 + words * 0.42));
           return {
             id: `custom-${idx}`,
             label: sc.label,
@@ -342,10 +345,14 @@ export const DevotionalPlayer: React.FC = () => {
           };
         });
 
-        const nextProg = fitProgramToMaxDuration(
-          buildProgramFromBlueprints(data.title, data.subtitle, translation, blueprints),
-          maxDurationSec
+        const baseCustom = buildProgramFromBlueprints(
+          data.title,
+          data.subtitle,
+          translation,
+          blueprints
         );
+        baseProgramRef.current = baseCustom;
+        const nextProg = fitProgramToMaxDuration(baseCustom, maxDurationSec);
 
         setProgram(nextProg);
         setCurrentTime(0);
@@ -370,10 +377,14 @@ export const DevotionalPlayer: React.FC = () => {
     setMaxDurationSec(nextCap);
     setIsPlaying(false);
     setCurrentTime(0);
+    setHasFinished(false);
+    soundscapeRef.current?.resetTimeline(0);
     if (program.title.startsWith('Psalm 84')) {
-      setProgram(fitProgramToMaxDuration(createPsalm84Program(translation), nextCap));
+      const basePsalm = createPsalm84Program(translation);
+      baseProgramRef.current = basePsalm;
+      setProgram(fitProgramToMaxDuration(basePsalm, nextCap));
     } else {
-      setProgram((prev) => fitProgramToMaxDuration(prev, nextCap));
+      setProgram(fitProgramToMaxDuration(baseProgramRef.current, nextCap));
     }
   };
 
@@ -383,7 +394,9 @@ export const DevotionalPlayer: React.FC = () => {
     setTranslation(nextTrans);
     if (program.title.startsWith('Psalm 84')) {
       setIsPlaying(false);
-      const fresh = fitProgramToMaxDuration(createPsalm84Program(nextTrans), maxDurationSec);
+      const basePsalm = createPsalm84Program(nextTrans);
+      baseProgramRef.current = basePsalm;
+      const fresh = fitProgramToMaxDuration(basePsalm, maxDurationSec);
       setProgram(fresh);
       setCurrentTime(0);
     }
@@ -948,7 +961,7 @@ export const DevotionalPlayer: React.FC = () => {
                   04. Download for WhatsApp Status
                 </h2>
                 <p className="mt-1 font-serif text-xs sm:text-sm text-[#F4EFE6]/60">
-                  720×1280 portrait video (up to 60s max) with verse-matched soundscape and ambient score.
+                  720×1280 portrait video (30s min – 60s max) with verse-matched soundscape and ambient score.
                 </p>
               </div>
 
@@ -978,7 +991,7 @@ export const DevotionalPlayer: React.FC = () => {
             <div className="mt-4 pt-4 border-t border-[#D0966B]/15 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
               <div>
                 <label className="block font-serif text-xs uppercase tracking-[0.16em] text-[#F4EFE6]/60 mb-1.5">
-                  Status Duration Cap
+                  Video Length (30s–60s)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {([30, 60] as const).map((cap) => (
@@ -992,7 +1005,7 @@ export const DevotionalPlayer: React.FC = () => {
                           : 'border-[#D0966B]/20 text-[#F4EFE6]/60 hover:text-[#F4EFE6]'
                       }`}
                     >
-                      {cap === 30 ? '30s Trim' : '60s Max'}
+                      {cap === 30 ? '30s Min' : '60s Max'}
                     </button>
                   ))}
                 </div>
