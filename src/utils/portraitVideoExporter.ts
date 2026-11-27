@@ -1,6 +1,12 @@
 import { SacredSoundscape, SoundscapeMode } from '../audio/sacredSoundscape';
 import { MOTIF_STROKES, MotifStroke } from '../data/motifPaths';
-import { ColorPalette, DevotionalProgram, getSceneAtTime, PsalmScene } from '../data/psalm84';
+import {
+  ColorPalette,
+  DevotionalProgram,
+  getSceneAtTime,
+  normalizeLineSegments,
+  PsalmScene,
+} from '../data/psalm84';
 
 const EXPORT_W = 720;
 const EXPORT_H = 1280;
@@ -807,10 +813,23 @@ export async function exportPortraitVideo({
     cursorY += 32;
 
     // Scripture verse prose lines
-    const fontSize = 36;
-    const lineHeight = 49;
+    const maxLineWidth = EXPORT_W - 104;
+    let fontSize = 36;
+    for (const rawSegs of scene.lines) {
+      const segs = normalizeLineSegments(rawSegs);
+      while (fontSize > 25) {
+        const w = segs.reduce((acc, seg) => {
+          ctx.font = `${seg.italic ? 'italic ' : ''}400 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+          return acc + ctx.measureText(seg.text).width;
+        }, 0);
+        if (w <= maxLineWidth) break;
+        fontSize -= 2;
+      }
+    }
+    const lineHeight = Math.round(fontSize * 1.36);
 
-    scene.lines.forEach((segments, lineIdx) => {
+    scene.lines.forEach((rawSegments, lineIdx) => {
+      const segments = normalizeLineSegments(rawSegments);
       const lineStart = 0.08 + lineIdx * 0.1;
       const lineEnd = lineStart + 0.18;
       const lineAlpha = smoothStep(lineStart, lineEnd, p) * fadeOut;

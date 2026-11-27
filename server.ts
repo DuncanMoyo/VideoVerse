@@ -2,13 +2,14 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
-const isProd = process.env.NODE_ENV === 'production';
+const PORT = Number(process.env.PORT) || 3000;
+const isProd =
+  process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
 
 function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -157,7 +158,7 @@ async function startServer() {
         translation?: 'ESV' | 'KJV';
         maxDurationSec?: number;
       };
-      const cappedMax = Math.max(30, Math.min(60, Number(maxDurationSec) || 60));
+      const cappedMax = Math.max(60, Math.min(90, Number(maxDurationSec) || 60));
 
       if (!query || typeof query !== 'string' || !query.trim()) {
         res.status(400).json({ error: 'Please enter a Bible verse reference or scripture text.' });
@@ -166,17 +167,19 @@ async function startServer() {
 
       const ai = getAiClient();
 
-      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait WhatsApp Status video (strictly between 30 seconds minimum and ${cappedMax} seconds maximum reading pace, with zero voiceover — viewers read silently while listening to ambient environmental sounds) based on this user request:
+      const promptContents = `Create a contemplative, minimalist animated Scripture devotional breakdown suitable for a 9:16 portrait video (at least 60 seconds minimum and up to ${cappedMax} seconds maximum reading pace, with zero voiceover — viewers read silently while listening to ambient environmental sounds) based on this user request:
 
 "${query.trim()}"
 
 Preferred style/translation if a reference was given: ${translation}. (If the user pasted exact scripture text, preserve their exact wording.)
 
-Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual scenes:
-1. SCRIPTURE TEXT:
-   - Keep each scene's displayed text uncluttered (1 to 3 short poetic lines, max ~14 words per scene) so it reads calmly in the upper half of a 9:16 screen.
-   - Highlight 1 to 2 spiritually resonant words per scene with accent: true (and italic: true where poetic cadence suits).
-   - Provide "spokenText" as plain readable text of the scene for summary display.
+Break the passage into 4 to 5 serene visual scenes:
+1. SCRIPTURE TEXT & GRAMMAR (CRITICAL):
+   - Use accurate, natural, grammatically complete Scripture wording in ${translation}. Never invent awkward fragments, broken grammar, missing articles/verbs, or mismatched tenses.
+   - Each scene should hold 1 to 3 concise, poetic lines (about 6 to 16 words per scene, max ~36 characters per line) so every line fits cleanly inside a 9:16 frame without wrapping awkwardly.
+   - Capitalize the opening word of each scene cleanly and ensure proper end punctuation (period, exclamation mark, or semicolon/dash where continuing).
+   - When splitting a line into text segments for accent styling, include proper spacing between words (e.g., { text: "The Lord is my " }, { text: "shepherd,", accent: true }, never omit spaces between adjacent segments).
+   - Provide "spokenText" as the exact grammatical plain text of the scene's lines joined together.
 
 2. VERSE-MATCHED FINE-INK SVG ILLUSTRATION ("motif" AND "customStrokes"):
    - Choose the closest fallback "motif" from: ${VALID_MOTIFS.join(', ')}.
@@ -333,7 +336,15 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
             ai.models.generateContent({
               model,
               contents: promptContents,
-              config: composeConfig,
+              config: {
+                ...composeConfig,
+                thinkingConfig: {
+                  thinkingLevel:
+                    model === 'gemini-3.1-flash-lite'
+                      ? ThinkingLevel.MINIMAL
+                      : ThinkingLevel.LOW,
+                },
+              },
             }),
           2
         );
@@ -492,20 +503,73 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
               : 'throughout') as 'start' | 'middle' | 'throughout',
           }));
 
+        const rawLines =
+          sc.lines && sc.lines.length > 0
+            ? sc.lines
+            : [[{ text: sc.spokenText || query.trim() }]];
+
+        const normalizedLines = rawLines
+          .map((line) => {
+            const cleaned: Array<{ text: string; accent?: boolean; italic?: boolean }> = [];
+            for (const seg of line) {
+              const txt = (seg.text ?? '').replace(/\s+/g, ' ');
+              if (!txt) continue;
+              const prev = cleaned[cleaned.length - 1];
+              if (prev) {
+                const prevTrimRight = prev.text.replace(/\s+$/, '');
+                const currTrimLeft = txt.replace(/^\s+/, '');
+                const prevHasSpace = /\s$/.test(prev.text);
+                const currHasSpace = /^\s/.test(txt);
+                const startsWithPunct = /^[,.;:!?)”’'—]/.test(currTrimLeft);
+                const endsWithOpenQuote = /[“‘("']$/.test(prevTrimRight);
+
+                if (startsWithPunct) {
+                  prev.text = prevTrimRight;
+                  cleaned.push({ ...seg, text: currTrimLeft });
+                } else if (!prevHasSpace && !currHasSpace && !endsWithOpenQuote) {
+                  prev.text = `${prevTrimRight} `;
+                  cleaned.push({ ...seg, text: currTrimLeft });
+                } else if (prevHasSpace && currHasSpace) {
+                  cleaned.push({ ...seg, text: currTrimLeft });
+                } else {
+                  cleaned.push({ ...seg, text: txt });
+                }
+              } else {
+                cleaned.push({ ...seg, text: txt.replace(/^\s+/, '') });
+              }
+            }
+            if (cleaned.length > 0) {
+              cleaned[cleaned.length - 1].text = cleaned[cleaned.length - 1].text.replace(/\s+$/, '');
+            }
+            return cleaned.filter((s) => s.text.length > 0);
+          })
+          .filter((l) => l.length > 0);
+
+        if (normalizedLines.length > 0 && normalizedLines[0].length > 0) {
+          normalizedLines[0][0].text = normalizedLines[0][0].text.replace(
+            /^([“"'(]*)([a-z])/,
+            (_m, prefix: string, ch: string) => `${prefix}${ch.toUpperCase()}`
+          );
+        }
+
+        const plainSpokenText =
+          normalizedLines
+            .map((line) => line.map((s) => s.text).join(''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim() ||
+          sc.spokenText?.trim() ||
+          query.trim();
+
         return {
           label: sc.label || `Scene ${idx + 1}`,
           reference: sc.reference || parsed.title || 'SCRIPTURE',
-          spokenText:
-            sc.spokenText?.trim() ||
-            (sc.lines ?? [])
-              .map((line) => line.map((s) => s.text).join(''))
-              .join(' ')
-              .trim(),
+          spokenText: plainSpokenText,
           motif,
           sky: {
             mood,
             celestial,
-            celestialX: idx % 2 === 0 ? 74 : 26,
+            celestialX: celestial === 'light_rays' ? 50 : idx % 2 === 0 ? 74 : 26,
             celestialY: celestial === 'light_rays' ? 12 : 15,
             celestialScale: 0.92,
             clouds,
@@ -517,10 +581,7 @@ Break the passage into ${cappedMax <= 30 ? '3 to 4' : '3 to 5'} serene visual sc
           customStrokes: customStrokes.length >= 3 ? customStrokes : undefined,
           soundCues: soundCues.length > 0 ? soundCues : undefined,
           soundscapeSummary: sc.soundscapeSummary?.trim() || undefined,
-          lines:
-            sc.lines && sc.lines.length > 0
-              ? sc.lines
-              : [[{ text: sc.spokenText || query.trim() }]],
+          lines: normalizedLines,
         };
       });
 

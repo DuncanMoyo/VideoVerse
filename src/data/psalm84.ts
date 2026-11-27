@@ -460,8 +460,43 @@ export function buildProgramFromBlueprints(
   };
 }
 
-export const MIN_VIDEO_DURATION_SEC = 30;
-export const MAX_VIDEO_DURATION_SEC = 60;
+export function normalizeLineSegments(segments: TextSegment[]): TextSegment[] {
+  const cleaned: TextSegment[] = [];
+  for (const seg of segments) {
+    const txt = (seg.text ?? '').replace(/\s+/g, ' ');
+    if (!txt) continue;
+    const prev = cleaned[cleaned.length - 1];
+    if (prev) {
+      const prevTrimRight = prev.text.replace(/\s+$/, '');
+      const currTrimLeft = txt.replace(/^\s+/, '');
+      const prevHasSpace = /\s$/.test(prev.text);
+      const currHasSpace = /^\s/.test(txt);
+      const startsWithPunct = /^[,.;:!?)”’'—]/.test(currTrimLeft);
+      const endsWithOpenQuote = /[“‘("']$/.test(prevTrimRight);
+
+      if (startsWithPunct) {
+        prev.text = prevTrimRight;
+        cleaned.push({ ...seg, text: currTrimLeft });
+      } else if (!prevHasSpace && !currHasSpace && !endsWithOpenQuote) {
+        prev.text = `${prevTrimRight} `;
+        cleaned.push({ ...seg, text: currTrimLeft });
+      } else if (prevHasSpace && currHasSpace) {
+        cleaned.push({ ...seg, text: currTrimLeft });
+      } else {
+        cleaned.push({ ...seg, text: txt });
+      }
+    } else {
+      cleaned.push({ ...seg, text: txt.replace(/^\s+/, '') });
+    }
+  }
+  if (cleaned.length > 0) {
+    cleaned[cleaned.length - 1].text = cleaned[cleaned.length - 1].text.replace(/\s+$/, '');
+  }
+  return cleaned.filter((s) => s.text.length > 0);
+}
+
+export const MIN_VIDEO_DURATION_SEC = 60;
+export const MAX_VIDEO_DURATION_SEC = 90;
 
 export function fitProgramToMaxDuration(
   program: DevotionalProgram,
@@ -530,7 +565,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
         { kind: 'dove', intensity: 'soft', timing: 'middle' },
       ],
       soundscapeSummary: 'Bronze sanctuary chime · Cypress courtyard breeze · Distant dove',
-      duration: 7.4,
+      duration: 11.5,
       lines: isKjv
         ? [
             [{ text: 'How ' }, { text: 'amiable ', accent: true, italic: true }, { text: 'are thy' }],
@@ -564,7 +599,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
         { kind: 'rustle', intensity: 'soft', timing: 'middle' },
       ],
       soundscapeSummary: 'Quiet pilgrim footsteps · Flowing valley stream · Olive breeze',
-      duration: 7.2,
+      duration: 12.0,
       lines: isKjv
         ? [
             [
@@ -573,7 +608,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
               { text: 'yea, even ' },
               { text: 'fainteth', accent: true, italic: true },
             ],
-            [{ text: 'for the courts of the Lord:' }],
+            [{ text: 'for the courts of the Lord.' }],
           ]
         : [
             [
@@ -582,7 +617,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
               { text: 'yes, ' },
               { text: 'faints', accent: true, italic: true },
             ],
-            [{ text: 'for the courts of the Lord;' }],
+            [{ text: 'for the courts of the Lord.' }],
           ],
     },
     {
@@ -590,7 +625,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
       label: 'Verse 2b',
       reference: 'PSALM 84 · VERSE 2',
       spokenText: isKjv
-        ? 'My heart and my flesh crieth out for the living God.'
+        ? 'My heart and my flesh cry out for the living God.'
         : 'My heart and flesh sing for joy to the living God.',
       motif: 'celestial_radiance',
       sky: {
@@ -610,14 +645,14 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
         { kind: 'chime', intensity: 'soft', timing: 'middle' },
       ],
       soundscapeSummary: 'Dawn sanctuary wind · Morning songbirds · Soft courtyard bell',
-      duration: 7.0,
+      duration: 11.5,
       lines: isKjv
         ? [
-            [{ text: 'my heart and my flesh ' }, { text: 'crieth out', accent: true, italic: true }],
+            [{ text: 'My heart and my flesh ' }, { text: 'cry out', accent: true, italic: true }],
             [{ text: 'for the ' }, { text: 'living God.', accent: true }],
           ]
         : [
-            [{ text: 'my heart and flesh ' }, { text: 'sing for joy', accent: true, italic: true }],
+            [{ text: 'My heart and flesh ' }, { text: 'sing for joy', accent: true, italic: true }],
             [{ text: 'to the ' }, { text: 'living God.', accent: true }],
           ],
     },
@@ -644,17 +679,17 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
         { kind: 'rustle', intensity: 'soft', timing: 'throughout' },
       ],
       soundscapeSummary: 'Sparrow & swallow calls · Feathered wing flutter · Olive leaves',
-      duration: 8.6,
+      duration: 12.5,
       lines: isKjv
         ? [
-            [{ text: 'Yea, the ' }, { text: 'sparrow ', accent: true, italic: true }, { text: 'hath found an house,' }],
+            [{ text: 'Yea, the ' }, { text: 'sparrow ', accent: true, italic: true }, { text: 'hath found a home,' }],
             [{ text: 'and the ' }, { text: 'swallow ', accent: true, italic: true }, { text: 'a nest for herself,' }],
-            [{ text: 'where she may lay her young,' }],
+            [{ text: 'where she may lay her young;' }],
           ]
         : [
             [{ text: 'Even the ' }, { text: 'sparrow ', accent: true, italic: true }, { text: 'finds a home,' }],
             [{ text: 'and the ' }, { text: 'swallow ', accent: true, italic: true }, { text: 'a nest for herself,' }],
-            [{ text: 'where she may lay her young,' }],
+            [{ text: 'where she may lay her young;' }],
           ],
     },
     {
@@ -664,7 +699,7 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
       subtitle: 'Selah',
       spokenText: isKjv
         ? 'Even thine altars, O Lord of hosts, my King, and my God.'
-        : 'At your altars, O Lord of hosts, my King and my God.',
+        : 'Even at your altars, O Lord of hosts, my King and my God.',
       motif: 'sacred_altar',
       sky: {
         mood: 'dusk',
@@ -681,14 +716,14 @@ export function createPsalm84Program(translation: TranslationKey): DevotionalPro
         { kind: 'crickets', intensity: 'soft', timing: 'middle' },
       ],
       soundscapeSummary: 'Altar ember crackle · Reverent bronze bell · Evening stillness',
-      duration: 8.4,
+      duration: 12.5,
       lines: isKjv
         ? [
-            [{ text: 'even ' }, { text: 'thine altars, ', accent: true, italic: true }, { text: 'O Lord of hosts,' }],
+            [{ text: 'Even ' }, { text: 'thine altars, ', accent: true, italic: true }, { text: 'O Lord of hosts,' }],
             [{ text: 'my ' }, { text: 'King, ', accent: true }, { text: 'and my ' }, { text: 'God.', accent: true }],
           ]
         : [
-            [{ text: 'at ' }, { text: 'your altars, ', accent: true, italic: true }, { text: 'O Lord of hosts,' }],
+            [{ text: 'Even at ' }, { text: 'your altars, ', accent: true, italic: true }, { text: 'O Lord of hosts,' }],
             [{ text: 'my ' }, { text: 'King ', accent: true }, { text: 'and my ' }, { text: 'God.', accent: true }],
           ],
     },

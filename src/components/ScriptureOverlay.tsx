@@ -1,5 +1,5 @@
 import React from 'react';
-import { ColorPalette, PsalmScene } from '../data/psalm84';
+import { ColorPalette, normalizeLineSegments, PsalmScene } from '../data/psalm84';
 
 interface ScriptureOverlayProps {
   scene: PsalmScene;
@@ -80,7 +80,8 @@ export const ScriptureOverlay: React.FC<ScriptureOverlayProps> = ({
 
       {/* Verse Lines */}
       <div className="mt-1 flex max-w-[88%] flex-col items-center" style={{ opacity: fadeOut }}>
-        {scene.lines.map((segments, lineIdx) => {
+        {scene.lines.map((rawSegments, lineIdx) => {
+          const segments = normalizeLineSegments(rawSegments);
           const lineStart = 0.08 + lineIdx * 0.1;
           const lineEnd = lineStart + 0.18;
           const lineAlpha = reducedMotion ? 1 : smoothStep(lineStart, lineEnd, sceneProgress);

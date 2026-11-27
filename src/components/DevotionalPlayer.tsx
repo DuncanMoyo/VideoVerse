@@ -64,7 +64,7 @@ interface ComposedResponse {
 export const DevotionalPlayer: React.FC = () => {
   const [translation, setTranslation] = useState<TranslationKey>('ESV');
   const [paletteId, setPaletteId] = useState<PaletteId>('cedar-copper');
-  const [maxDurationSec, setMaxDurationSec] = useState<30 | 60>(60);
+  const [maxDurationSec, setMaxDurationSec] = useState<60 | 90>(60);
   const [signature, setSignature] = useState('');
 
   const [program, setProgram] = useState<DevotionalProgram>(() =>
@@ -307,17 +307,31 @@ export const DevotionalPlayer: React.FC = () => {
           return;
         }
 
-        const res = await fetch('/api/devotional/compose', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q, translation, maxDurationSec }),
-        });
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 50_000);
+        let res: Response;
+        try {
+          res = await fetch('/api/devotional/compose', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: q, translation, maxDurationSec }),
+            signal: controller.signal,
+          });
+        } finally {
+          window.clearTimeout(timer);
+        }
+
         const rawText = await res.text();
         let data: (ComposedResponse & { error?: string }) | null = null;
         try {
           data = JSON.parse(rawText) as ComposedResponse & { error?: string };
         } catch {
-          throw new Error(rawText || `Server error (${res.status}) while composing Scripture.`);
+          const looksLikeHtml = rawText.trim().startsWith('<');
+          throw new Error(
+            looksLikeHtml
+              ? `Service temporarily unavailable (${res.status}). Please try again in a moment.`
+              : rawText || `Server error (${res.status}) while composing Scripture.`
+          );
         }
         if (!res.ok || !data?.scenes?.length) {
           throw new Error(data?.error || 'Unable to compose that Scripture passage.');
@@ -326,9 +340,9 @@ export const DevotionalPlayer: React.FC = () => {
         const blueprints = data.scenes.map((sc, idx) => {
           const words = sc.spokenText.trim().split(/\s+/).filter(Boolean).length;
           const readingDur =
-            maxDurationSec <= 30
-              ? Math.max(6.2, Math.min(10.0, 4.2 + words * 0.34))
-              : Math.max(7.5, Math.min(13.5, 5.2 + words * 0.42));
+            maxDurationSec <= 60
+              ? Math.max(12.0, Math.min(16.0, 9.0 + words * 0.42))
+              : Math.max(15.0, Math.min(22.0, 11.5 + words * 0.5));
           return {
             id: `custom-${idx}`,
             label: sc.label,
@@ -364,16 +378,20 @@ export const DevotionalPlayer: React.FC = () => {
         soundscapeRef.current?.resetTimeline(0);
         setIsPlaying(true);
       } catch (err: unknown) {
-        setComposeError(
-          err instanceof Error ? err.message : 'Something went wrong composing this passage.'
-        );
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setComposeError('Composition timed out. Please try again.');
+        } else {
+          setComposeError(
+            err instanceof Error ? err.message : 'Something went wrong composing this passage.'
+          );
+        }
         setIsComposing(false);
       }
     },
     [maxDurationSec, translation, verseQuery]
   );
 
-  const handleMaxDurationChange = (nextCap: 30 | 60) => {
+  const handleMaxDurationChange = (nextCap: 60 | 90) => {
     setMaxDurationSec(nextCap);
     setIsPlaying(false);
     setCurrentTime(0);
@@ -961,7 +979,7 @@ export const DevotionalPlayer: React.FC = () => {
                   04. Download for WhatsApp Status
                 </h2>
                 <p className="mt-1 font-serif text-xs sm:text-sm text-[#F4EFE6]/60">
-                  720×1280 portrait video (30s min – 60s max) with verse-matched soundscape and ambient score.
+                  720×1280 portrait video (1 min minimum – 90s extended) with verse-matched soundscape and ambient score.
                 </p>
               </div>
 
@@ -991,10 +1009,10 @@ export const DevotionalPlayer: React.FC = () => {
             <div className="mt-4 pt-4 border-t border-[#D0966B]/15 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
               <div>
                 <label className="block font-serif text-xs uppercase tracking-[0.16em] text-[#F4EFE6]/60 mb-1.5">
-                  Video Length (30s–60s)
+                  Video Length (1 Min Minimum)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {([30, 60] as const).map((cap) => (
+                  {([60, 90] as const).map((cap) => (
                     <button
                       key={cap}
                       type="button"
@@ -1005,7 +1023,7 @@ export const DevotionalPlayer: React.FC = () => {
                           : 'border-[#D0966B]/20 text-[#F4EFE6]/60 hover:text-[#F4EFE6]'
                       }`}
                     >
-                      {cap === 30 ? '30s Min' : '60s Max'}
+                      {cap === 60 ? '60s (1 Min)' : '90s Extended'}
                     </button>
                   ))}
                 </div>
