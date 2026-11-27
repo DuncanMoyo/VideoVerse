@@ -1,0 +1,6 @@
+{
+  "name": "Psalm 84:1–3 — Sacred Visual Devotional",
+  "description": "A contemplative, minimalist animated Bible film meditating on Psalm 84:1–3 with fine gold ink illustrations, literary serif typography, and ambient soundscapes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

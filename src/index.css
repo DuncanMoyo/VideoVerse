@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-editorial: "EB Garamond", "Cormorant Garamond", Georgia, serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #060B0A;
+    color: #f4efe6;
+    font-family: var(--font-serif);
+    overflow-x: hidden;
+  }
+}
+
+/* Slow atmospheric animations — compositor-only (transform, opacity) */
+@keyframes cloudDriftSlow {
+  0% {
+    transform: translate3d(-3%, 0, 0);
+  }
+  50% {
+    transform: translate3d(3%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-3%, 0, 0);
+  }
+}
+
+@keyframes cloudDriftReverse {
+  0% {
+    transform: translate3d(2.5%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-2.5%, 0, 0);
+  }
+  100% {
+    transform: translate3d(2.5%, 0, 0);
+  }
+}
+
+@keyframes starBreathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes moonHalo {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes incenseRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scaleY(0.94);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scaleY(1.04);
+  }
+}
+
+@keyframes moteFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  30% {
+    opacity: 0.65;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(6px, -28px, 0);
+  }
+}
+
+@keyframes wingGlide {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(4px, -4px, 0) rotate(-1.5deg);
+  }
+}
+
+@keyframes foliageSway {
+  0%,
+  100% {
+    transform: rotate(-0.8deg);
+  }
+  50% {
+    transform: rotate(0.9deg);
+  }
+}
+
+@keyframes waterShimmer {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scaleX(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scaleX(1.04);
+  }
+}
+
+.animate-cloud-slow {
+  animation: cloudDriftSlow 38s ease-in-out infinite;
+}
+
+.animate-cloud-reverse {
+  animation: cloudDriftReverse 46s ease-in-out infinite;
+}
+
+.animate-moon-halo {
+  animation: moonHalo 11s ease-in-out infinite;
+}
+
+.animate-incense {
+  animation: incenseRise 10s ease-in-out infinite;
+}
+
+.animate-wing-glide {
+  animation: wingGlide 7s ease-in-out infinite;
+}
+
+.animate-foliage {
+  transform-origin: bottom center;
+  animation: foliageSway 9s ease-in-out infinite;
+}
+
+.animate-water {
+  transform-origin: center;
+  animation: waterShimmer 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cloud-slow,
+  .animate-cloud-reverse,
+  .animate-moon-halo,
+  .animate-incense,
+  .animate-wing-glide,
+  .animate-foliage,
+  .animate-water {
+    animation: none !important;
+  }
+}
